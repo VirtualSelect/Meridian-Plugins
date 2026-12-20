@@ -67,7 +67,7 @@ jobs:
   windows:
     needs: bridge
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       MERIDIAN_REMOTE_SIGNING_KEY: ${{ secrets.MERIDIAN_REMOTE_SIGNING_KEY }}
       INPUT_VERSION: ${{ inputs.version }}
