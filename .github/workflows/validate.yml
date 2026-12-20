@@ -16,6 +16,7 @@ jobs:
           package-manager-cache: false
       - run: node scripts/plugin.mjs check
       - run: node --test tests/check.test.mjs
+      - run: node scripts/release.mjs verify
       - name: Check the preview against verified files
         run: |
           node scripts/plugin.mjs catalog > "$RUNNER_TEMP/catalog.json"

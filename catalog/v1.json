@@ -1,0 +1,31 @@
+{
+  "signed": {
+    "format": 1,
+    "sequence": 1,
+    "commit": "9cfe5455683176a935d8ad8f26f4b10d23180943",
+    "issued": "2026-12-20T00:46:16.462Z",
+    "expires": "2027-06-18T00:46:16.462Z",
+    "entries": [
+      {
+        "source": "official",
+        "category": "项目管理",
+        "maintainer": "VirtualSelect",
+        "license": "MIT",
+        "changes": "首次发布，可在任务、日历和成果中查看项目里程碑。",
+        "sha256": "6a2d85d35180f58f726ec00eaee2943a7a752442c47bd02b971e537237506465",
+        "manifest": "{\n  \"id\": \"ext-milestones\",\n  \"title\": \"里程碑跟进\",\n  \"description\": \"将项目清单中的截止日期和已完成事项带入计划与成果。\",\n  \"sdk\": 1,\n  \"version\": \"1.0.0\",\n  \"minHost\": \"1.9.0\",\n  \"type\": \"task\",\n  \"channels\": [\n    \"tasks\",\n    \"schedule\",\n    \"results\"\n  ],\n  \"navigation\": true,\n  \"mapping\": {\n    \"id\": \"key\",\n    \"title\": \"milestone\",\n    \"status\": \"state\",\n    \"dueAt\": \"due\",\n    \"completedAt\": \"finished\",\n    \"minutes\": \"spent\"\n  }\n}\n"
+      },
+      {
+        "source": "official",
+        "category": "知识管理",
+        "maintainer": "VirtualSelect",
+        "license": "MIT",
+        "changes": "首次发布，将摘记摘要接入公共页面和搜索。",
+        "sha256": "c8f0f0b6ccb75a7b8bbdc25eeeb6eeb0810ded07bd6818ff7c864457319c5adf",
+        "manifest": "{\n  \"id\": \"ext-reading-notes\",\n  \"title\": \"阅读摘记\",\n  \"description\": \"将摘记摘要提供给公共页面与搜索，保留原有侧边栏布局。\",\n  \"sdk\": 1,\n  \"version\": \"1.0.0\",\n  \"minHost\": \"1.9.0\",\n  \"type\": \"note\",\n  \"channels\": [\n    \"notes\",\n    \"search\"\n  ],\n  \"navigation\": false,\n  \"mapping\": {\n    \"id\": \"ref\",\n    \"title\": \"headline\",\n    \"description\": \"abstract\",\n    \"updatedAt\": \"modified\"\n  }\n}\n"
+      }
+    ],
+    "revoked": []
+  },
+  "signature": "N3K00Hd3suTPtZT+s3Mm1Zph1ZfylFQJJttmisJQfYInAhwsRl74lG15aGJ4viFR24J51npWllARFheitB6TAQ=="
+}
