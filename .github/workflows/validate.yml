@@ -16,6 +16,11 @@ jobs:
           package-manager-cache: false
       - run: node scripts/plugin.mjs check
       - run: node --test tests/*.test.mjs
+      - name: Check remote release tooling
+        run: |
+          python3 -m py_compile remote/prepare.py remote/service.py
+          node --check remote/pack-remote.mjs
+          node --check remote/verify-remote.mjs
       - run: node scripts/release.mjs verify
       - name: Check the preview against verified files
         run: |

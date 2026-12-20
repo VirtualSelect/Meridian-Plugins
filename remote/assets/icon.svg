@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="子午 Meridian" role="img" viewBox="0 0 360 360" width="24" height="24" fill="currentColor">
+  <g>
+    <circle cx="180" cy="180" r="154" stroke-width="14" stroke="currentColor" fill="none"/>
+    <path d="M55 88Q94 88 143 83L156 72L175 90Q150 103 132 127L141 130C136 137 136.346 149 136.346 163.6H130.46Q130.46 143 122 122L127 124Q140 105 148 94Q92 96 49 103Z"/>
+    <path d="M130.46 196.4H136.346C136.346 221 142 244 136 264Q128 286 103 288C102 277 91 266 73 259L74 256Q124 268 125 248Q130.46 224 130.46 196.4Z"/>
+    <path d="M232 37L256 47Q247 70 234 89H312L317 101H226Q205 130 177 141Q218 95 232 37Z"/>
+    <path d="M216 98H236C230 115 228.559 140 228.559 163.6H222.673C222.673 141 221 115 216 98Z M222.673 196.4H228.559Q228.559 242 235 294L216 302Q222.673 249 222.673 196.4Z"/>
+  </g>
+  <g transform="translate(51 163) scale(0.9809885931558935 1.0625)">
+    <path transform="translate(0 0)" fill-rule="evenodd" d="M0 32V0H7L18 21 29 0H36V32H30V10L20 29H16L6 10V32Z"/>
+    <path transform="translate(47 0)" fill-rule="evenodd" d="M0 0H23V5.5H6V13H21V18.4H6V26.5H23V32H0Z"/>
+    <path transform="translate(81 0)" fill-rule="evenodd" d="M0 0H13C28 0 29 16 19 20L27 32H19.8L12.3 21H6V32H0ZM6 5.5V15.5H13C21 15.5 21 5.5 13 5.5Z"/>
+    <path transform="translate(118 0)" fill-rule="evenodd" d="M0 0H6V32H0Z"/>
+    <path transform="translate(135 0)" fill-rule="evenodd" d="M0 0H12C35 0 35 32 12 32H0ZM6 5.5V26.5H12C26.4 26.5 26.4 5.5 12 5.5Z"/>
+    <path transform="translate(175 0)" fill-rule="evenodd" d="M0 0H6V32H0Z"/>
+    <path transform="translate(192 0)" fill-rule="evenodd" d="M0 32L12.6 0H19.4L32 32H25.5L23 25.3H9L6.5 32ZM11 20H21L16 6.7Z"/>
+    <path transform="translate(235 0)" fill-rule="evenodd" d="M0 0H5.8L22 21.4V0H28V32H22.2L6 10.6V32H0Z"/>
+  </g>
+</svg>

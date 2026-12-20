@@ -2,7 +2,13 @@
 
 将项目节点、阅读摘记等已有记录带入 Meridian 的计划、成果和搜索。这里提供可直接试用的数据插件、SDK 1 规范和离线开发工具。
 
-[安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md)
+[安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md) · [远控组件发布](docs/remote-release.md)
+
+## Windows 远程桌面
+
+Windows x64 工作台使用独立的 MeridianRemote 组件。组件经过独立 Ed25519 密钥签名，客户端从最新稳定组件地址直接下载并验签。远控构建、源码归档、服务安装程序和发布说明位于 remote/。
+
+远控组件与 SDK 1 数据插件使用不同的安装协议。远控组件不会进入 catalog/v1.json，客户端也不会把普通 JSON 插件当作原生组件运行。
 
 ## 试用插件
 
