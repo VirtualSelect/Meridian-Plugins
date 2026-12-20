@@ -11,7 +11,7 @@
 
 远控公钥指纹应为：
 
-f2198f40f334f0cb4c94404f4135f1b695e75dce970f975808b9cd0905f511e7
+9faad777495cfebcae224f486a59e0afaac551c89f2b3665e95e0efbe1a417a5
 
 私钥不进入提交、工作流输出、Release 附件或 issue。工作流会在打包前比较私钥派生公钥与仓库中的 remote-signing.pub，二者不一致时停止发布。
 
