@@ -17,12 +17,11 @@ f2198f40f334f0cb4c94404f4135f1b695e75dce970f975808b9cd0905f511e7
 
 ## 发布流程
 
-在 Actions 中打开 Meridian Remote Windows release，输入以下字段。
+在 Actions 中打开 Meridian Remote Windows release，输入组件版本。
 
 | 字段 | 说明 |
 | --- | --- |
 | version | 三段式远控组件版本，例如 1.0.0 |
-| meridian_ref | 用于读取定制适配和锁定上游源码的 Meridian 提交或标签 |
 
 工作流将生成配套源码归档，并把组件清单的 source 指向同一 Release 中的 meridian-remote-source.tar.gz。组件发布成功后，客户端使用下方稳定地址获取最新版本。
 
