@@ -28,6 +28,8 @@ function release(keyPath) {
   for (const item of revoked) {
     check(validId(item.id) && /^\d+\.\d+\.\d+$/.test(item.version) && text(item.reason), '请检查撤销列表');
   }
+  check(revoked.length <= 2000 && (previous?.revoked ?? []).every(old =>
+    revoked.some(item => item.id === old.id && item.version === old.version)), '请保留已撤销的全部版本并检查列表上限');
   const entries = plugins.map(({ id, version, source, changes, sha256 }) => {
     check(validId(id) && !unique.has(id) && ['official','community'].includes(source) && text(changes), '请检查审核清单');
     unique.add(id);

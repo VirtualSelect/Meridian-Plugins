@@ -15,7 +15,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node scripts/plugin.mjs check
-      - run: node --test tests/check.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: node scripts/release.mjs verify
       - name: Check the preview against verified files
         run: |
