@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "previewOnly": true,
+  "targetHost": "1.9.0",
+  "entries": [
+    {
+      "id": "ext-milestones",
+      "title": "里程碑跟进",
+      "kind": "declarative",
+      "category": "项目管理",
+      "maintainer": "VirtualSelect",
+      "license": "MIT",
+      "version": "1.0.0",
+      "sdk": 1,
+      "minHost": "1.9.0",
+      "channels": [
+        "tasks",
+        "schedule",
+        "results"
+      ],
+      "navigation": true,
+      "path": "plugins/ext-milestones/plugin.json",
+      "sha256": "6a2d85d35180f58f726ec00eaee2943a7a752442c47bd02b971e537237506465"
+    },
+    {
+      "id": "ext-reading-notes",
+      "title": "阅读摘记",
+      "kind": "declarative",
+      "category": "知识管理",
+      "maintainer": "VirtualSelect",
+      "license": "MIT",
+      "version": "1.0.0",
+      "sdk": 1,
+      "minHost": "1.9.0",
+      "channels": [
+        "notes",
+        "search"
+      ],
+      "navigation": false,
+      "path": "plugins/ext-reading-notes/plugin.json",
+      "sha256": "c8f0f0b6ccb75a7b8bbdc25eeeb6eeb0810ded07bd6818ff7c864457319c5adf"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "ext-milestones",
+  "title": "里程碑跟进",
+  "description": "将项目清单中的截止日期和已完成事项带入计划与成果。",
+  "sdk": 1,
+  "version": "1.0.0",
+  "minHost": "1.9.0",
+  "type": "task",
+  "channels": [
+    "tasks",
+    "schedule",
+    "results"
+  ],
+  "navigation": true,
+  "mapping": {
+    "id": "key",
+    "title": "milestone",
+    "status": "state",
+    "dueAt": "due",
+    "completedAt": "finished",
+    "minutes": "spent"
+  }
+}

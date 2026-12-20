@@ -1,0 +1,20 @@
+{
+  "id": "ext-reading-notes",
+  "title": "阅读摘记",
+  "description": "将摘记摘要提供给公共页面与搜索，保留原有侧边栏布局。",
+  "sdk": 1,
+  "version": "1.0.0",
+  "minHost": "1.9.0",
+  "type": "note",
+  "channels": [
+    "notes",
+    "search"
+  ],
+  "navigation": false,
+  "mapping": {
+    "id": "ref",
+    "title": "headline",
+    "description": "abstract",
+    "updatedAt": "modified"
+  }
+}

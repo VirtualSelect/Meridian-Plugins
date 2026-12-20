@@ -1,0 +1,44 @@
+# Meridian Plugins
+
+将项目节点、阅读摘记等已有记录带入 Meridian 的计划、成果和搜索。这里提供可直接试用的数据插件、SDK 1 规范和离线开发工具。
+
+[安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md)
+
+## 试用插件
+
+| 插件 | 接入效果 | 安装清单 | 虚构数据 |
+| --- | --- | --- | --- |
+| [里程碑跟进](plugins/ext-milestones/README.md) | 查看项目列表，在计划日历跟踪期限，在成果里核对工时 | [plugin.json](plugins/ext-milestones/plugin.json) | [records.json](plugins/ext-milestones/records.json) |
+| [阅读摘记](plugins/ext-reading-notes/README.md) | 在公共页面检索摘记，不增加侧栏菜单 | [plugin.json](plugins/ext-reading-notes/plugin.json) | [records.json](plugins/ext-reading-notes/records.json) |
+
+**安装插件和导入数据是两个步骤。每次导入会替换该插件的现有记录。** 请在空白测试环境试用示例。
+
+1. 以 Meridian 管理员身份打开「设置 → 插件中心」。如果有「公共插件」入口，可按名称查找插件，查看权限后确认安装。
+2. 也可以从表格中打开对应的 `plugin.json`，下载原始 JSON 文件，再在「安装或升级插件」中选择它。
+3. 核对权限并手动启用。在插件详情选择「导入数据」，导入同一行的 `records.json`，按对应插件的说明检查结果。
+
+两个示例均要求 Meridian 1.9.0 或更高版本，并需要工作台支持 SDK 1。在线目录的可用性取决于所用客户端和部署配置。手动安装无需开发工具。
+
+## 开发第一个插件
+
+使用 Node.js 24，在仓库根目录运行。开发工具无需安装依赖。
+
+```sh
+node scripts/plugin.mjs init ext-followup "行动跟进"
+node scripts/plugin.mjs check ext-followup
+```
+
+打开 `plugins/ext-followup/`，按 [SDK 1 示例](docs/sdk-1.md)修改字段和数据，再次运行检查。生成器不会覆盖已有目录。
+
+| 文件 | 用途 |
+| --- | --- |
+| `plugin.json` | 定义名称、兼容范围、数据渠道和列名映射，工作台安装时读取 |
+| `records.json` | 提供虚构记录，让其他人能复现示例 |
+| `listing.json` | 声明分类、维护者和许可，供目录收录 |
+| `README.md` | 说明使用步骤、权限理由和预期结果 |
+
+开发工具默认按工作台 1.9.0 检查声明范围。可通过环境变量 `MERIDIAN_HOST_VERSION` 指定其他目标版本。投稿前还要在目标工作台验证实际效果，详见[投稿指南](CONTRIBUTING.md)。
+
+## 许可
+
+本仓库的原创开发工具、文档及示例插件 `ext-milestones` 和 `ext-reading-notes` 采用 [MIT 许可](LICENSE)。第三方插件按各自的 `listing.json` 与随附许可说明使用。

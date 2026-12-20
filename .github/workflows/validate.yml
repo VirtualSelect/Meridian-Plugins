@@ -1,0 +1,22 @@
+name: Validate plugin submissions
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/plugin.mjs check
+      - run: node --test tests/check.test.mjs
+      - name: Check the preview against verified files
+        run: |
+          node scripts/plugin.mjs catalog > "$RUNNER_TEMP/catalog.json"
+          diff -u catalog/v1.preview.json "$RUNNER_TEMP/catalog.json"

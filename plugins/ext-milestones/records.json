@@ -1,0 +1,16 @@
+[
+  {
+    "key": "M-01",
+    "milestone": "确认演示范围",
+    "state": "done",
+    "due": "2026-12-21",
+    "finished": "2026-12-20",
+    "spent": 35
+  },
+  {
+    "key": "M-02",
+    "milestone": "整理交付清单",
+    "state": "doing",
+    "due": "2026-12-23"
+  }
+]

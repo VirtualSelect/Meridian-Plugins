@@ -1,0 +1,19 @@
+{
+  "plugins": [
+    {
+      "id": "ext-milestones",
+      "version": "1.0.0",
+      "source": "official",
+      "sha256": "6a2d85d35180f58f726ec00eaee2943a7a752442c47bd02b971e537237506465",
+      "changes": "首次发布，可在任务、日历和成果中查看项目里程碑。"
+    },
+    {
+      "id": "ext-reading-notes",
+      "version": "1.0.0",
+      "source": "official",
+      "sha256": "c8f0f0b6ccb75a7b8bbdc25eeeb6eeb0810ded07bd6818ff7c864457319c5adf",
+      "changes": "首次发布，将摘记摘要接入公共页面和搜索。"
+    }
+  ],
+  "revoked": []
+}
