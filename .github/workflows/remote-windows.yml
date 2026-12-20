@@ -33,7 +33,7 @@ jobs:
             engine/flutter/lib/generated_bridge*.dart
             engine/flutter/macos/Runner/bridge_generated.h
       - if: steps.bindings.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@e97e2d8cc328b1f50210efc529dca0028893a2d9
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.75.0
           components: rustfmt
@@ -106,7 +106,7 @@ jobs:
           if ((Get-FileHash rendering.zip).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'Flutter engine hash mismatch' }
           Expand-Archive -Path rendering.zip -DestinationPath "$env:FLUTTER_ROOT/bin/cache/artifacts/engine/windows-x64-release" -Force
           git -C "$env:FLUTTER_ROOT" apply "engine/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
-      - uses: dtolnay/rust-toolchain@e97e2d8cc328b1f50210efc529dca0028893a2d9
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: 1.75.0
           components: rustfmt
