@@ -1,6 +1,6 @@
 # Meridian Remote 1.0.0
 
-此组件派生自 RustDesk 1.5.5 和 hbb_common，遵循 GNU AGPL v3。完整许可和原作者声明见随包 LICENCE。定制部分包括 MeridianRemote 应用标识、窗口、连接确认、权限、单会话限制、设备状态和本机通信。对应版本源码地址记录在签名清单的 source 字段，安装后可在插件中心打开。
+此组件派生自 RustDesk 1.5.5 和 hbb_common，遵循 GNU AGPL v3。完整许可和原作者声明见随包 LICENCE。定制部分包括 MeridianRemote 应用标识、窗口、连接确认、剪贴板与文件权限、最多四个独立控制窗口、单个被控会话、设备状态和本机通信。对应版本源码地址记录在签名清单的 source 字段，安装后可在插件中心打开。
 
 ## 构建
 

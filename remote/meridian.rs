@@ -112,57 +112,78 @@ fn password() -> Result<String> {
         .ok_or("password")
 }
 
-// Runs in RustDesk's server process. Inbound requests and outbound reservations
-// contend for one slot, including the interval spent waiting for user approval.
+// A controlled computer admits one incoming session. Each outgoing window
+// has its own one-use reservation and reports metrics only for that peer.
+const MAX_WINDOWS: usize = 4;
+static WINDOW_PEER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+#[derive(Default)]
 struct Session {
     incoming: Option<i32>,
     disconnect: Option<UnboundedSender<ipc::Data>>,
     ticket: Option<String>,
     peer: String,
+    files: bool,
     connected: bool,
     route: String,
     latency: i64,
     fps: i64,
 }
 
-impl Session {
-    const fn new() -> Self {
-        Self {
-            incoming: None,
-            disconnect: None,
-            ticket: None,
-            peer: String::new(),
-            connected: false,
-            route: String::new(),
-            latency: 0,
-            fps: 0,
+#[derive(Default)]
+struct Sessions(Vec<Session>);
+
+impl Sessions {
+    fn accept(&mut self, id: i32, peer: &str, sender: &UnboundedSender<ipc::Data>) -> bool {
+        if let Some(active) = self.0.first() {
+            return active.incoming == Some(id)
+                && active.peer == peer
+                && active.disconnect.is_some();
         }
+        self.0.push(Session {
+            peer: peer.to_owned(),
+            incoming: Some(id),
+            disconnect: Some(sender.clone()),
+            ..Session::default()
+        });
+        true
     }
 
-    fn accept(&mut self, id: i32, peer: &str, sender: &UnboundedSender<ipc::Data>) -> bool {
-        if !self.peer.is_empty() {
-            return self.incoming == Some(id) && self.peer == peer && self.disconnect.is_some();
+    fn reserve(&mut self, id: &str, files: bool) -> String {
+        if !valid_id(id)
+            || self.0.len() >= MAX_WINDOWS
+            || self
+                .0
+                .iter()
+                .any(|item| item.incoming.is_some() || item.peer == id)
+        {
+            return "busy".into();
         }
-        self.peer = peer.to_owned();
-        self.incoming = Some(id);
-        self.disconnect = Some(sender.clone());
-        true
+        let ticket = uuid::Uuid::new_v4().to_string();
+        self.0.push(Session {
+            peer: id.to_owned(),
+            ticket: Some(ticket.clone()),
+            files,
+            ..Session::default()
+        });
+        ticket
     }
 }
 
-static SESSION: Mutex<Session> = Mutex::new(Session::new());
+static SESSIONS: Mutex<Sessions> = Mutex::new(Sessions(Vec::new()));
 
 pub fn incoming(id: i32, peer: &str, sender: &UnboundedSender<ipc::Data>) -> bool {
     Config::get_option("pwb-access") == "Y"
         && valid_id(peer)
-        && SESSION.lock().unwrap().accept(id, peer, sender)
+        && SESSIONS.lock().unwrap().accept(id, peer, sender)
 }
 
 pub fn release(id: i32) {
-    let mut state = SESSION.lock().unwrap();
-    if state.incoming == Some(id) {
-        *state = Session::new();
-    }
+    SESSIONS
+        .lock()
+        .unwrap()
+        .0
+        .retain(|item| item.incoming != Some(id));
 }
 
 fn valid_id(id: &str) -> bool {
@@ -174,52 +195,57 @@ fn online() -> bool {
 }
 
 pub fn query(name: &str) -> Option<String> {
-    let mut state = SESSION.lock().unwrap();
-    if let Some(id) = name.strip_prefix("pwb-reserve-") {
-        if !valid_id(id) || !state.peer.is_empty() {
-            return Some("busy".into());
+    let mut sessions = SESSIONS.lock().unwrap();
+    for (prefix, files) in [("pwb-reserve-", false), ("pwb-files-", true)] {
+        if let Some(id) = name.strip_prefix(prefix) {
+            return Some(sessions.reserve(id, files));
         }
-        state.peer = id.to_owned();
-        let ticket = uuid::Uuid::new_v4().to_string();
-        state.ticket = Some(ticket.clone());
-        return Some(ticket);
     }
     if let Some(claim) = name.strip_prefix("pwb-claim-") {
+        let (kind, claim) = claim.split_once('-')?;
         let (id, ticket) = claim.split_once('-')?;
-        if state.peer != id || state.ticket.as_deref() != Some(ticket) {
+        let window = sessions.0.iter_mut().find(|item| item.peer == id)?;
+        if kind != (if window.files { "files" } else { "screen" })
+            || window.ticket.as_deref() != Some(ticket)
+        {
             return None;
         }
-        state.ticket = None;
+        window.ticket = None;
+        return Some("ok".into());
+    }
+    if let Some(id) = name.strip_prefix("pwb-release-") {
+        sessions
+            .0
+            .retain(|item| item.incoming.is_some() || item.peer != id);
         return Some("ok".into());
     }
     match name {
         "pwb-status" => {
-            let incoming = state.incoming.is_some();
-            let connected = if incoming {
-                !crate::server::AUTHED_CONNS.lock().unwrap().is_empty()
-            } else {
-                state.connected
-            };
-            Some(
+            let windows: Vec<Value> = sessions.0.iter().map(|item| {
+                let incoming = item.incoming.is_some();
+                let connected = if incoming {
+                    !crate::server::AUTHED_CONNS.lock().unwrap().is_empty()
+                } else { item.connected };
                 json!({
-                    "id": Config::get_id(), "online": online(), "incoming": incoming,
-                    "busy": !state.peer.is_empty(), "peer": state.peer, "connected": connected,
-                    "route": state.route, "latency": state.latency, "fps": state.fps
+                    "peer": item.peer, "connected": connected, "incoming": incoming,
+                    "files": item.files, "route": item.route, "latency": item.latency, "fps": item.fps
                 })
-                .to_string(),
-            )
+            }).collect();
+            let mut status = windows.first().cloned().unwrap_or_else(|| json!({}));
+            status["id"] = json!(Config::get_id());
+            status["online"] = json!(online());
+            status["busy"] = json!(!windows.is_empty());
+            status["sessions"] = json!(windows);
+            status["maxWindows"] = json!(MAX_WINDOWS);
+            status["fileTransfer"] = json!(true);
+            status["clipboard"] = json!(true);
+            Some(status.to_string())
         }
         "pwb-disconnect" => {
-            // Use the same close path as the confirmation window, including before approval.
-            // Keep the slot occupied until ConnectionID drops and refuse late approvals.
-            if let Some(sender) = state.disconnect.take() {
-                let _ = sender.send(ipc::Data::Close);
-            }
-            Some("ok".into())
-        }
-        "pwb-release" => {
-            if state.incoming.is_none() {
-                *state = Session::new();
+            for state in &mut sessions.0 {
+                if let Some(sender) = state.disconnect.take() {
+                    let _ = sender.send(ipc::Data::Close);
+                }
             }
             Some("ok".into())
         }
@@ -231,10 +257,14 @@ pub fn telemetry(value: &str) {
     let Ok(data) = serde_json::from_str::<Value>(value) else {
         return;
     };
-    let mut state = SESSION.lock().unwrap();
-    if state.incoming.is_some() || state.peer.is_empty() {
+    let mut sessions = SESSIONS.lock().unwrap();
+    let Some(state) = sessions.0.iter_mut().find(|item| {
+        item.incoming.is_none()
+            && item.ticket.is_none()
+            && data["peer"].as_str() == Some(item.peer.as_str())
+    }) else {
         return;
-    }
+    };
     if let Some(direct) = data["direct"].as_bool() {
         state.route = if direct { "direct" } else { "relay" }.into();
     }
@@ -247,7 +277,11 @@ pub fn telemetry(value: &str) {
     }
 }
 
-pub fn report(data: Value) {
+pub fn report(mut data: Value) {
+    let Some(peer) = WINDOW_PEER.get() else {
+        return;
+    };
+    data["peer"] = json!(peer);
     use std::sync::{mpsc, OnceLock};
     static REPORTS: OnceLock<mpsc::SyncSender<String>> = OnceLock::new();
     let sender = REPORTS.get_or_init(|| {
@@ -325,7 +359,15 @@ pub fn claim_window(id: &str) -> Option<()> {
     if !valid_id(id) || uuid::Uuid::parse_str(&ticket).is_err() {
         return None;
     }
-    (read(&format!("pwb-claim-{id}-{ticket}")).ok()? == "ok").then_some(())
+    let mode = if env::args().nth(1)?.as_str() == "--file-transfer" {
+        "files"
+    } else {
+        "screen"
+    };
+    if read(&format!("pwb-claim-{mode}-{id}-{ticket}")).ok()? != "ok" {
+        return None;
+    }
+    WINDOW_PEER.set(id.to_owned()).ok()
 }
 
 fn configure(data: &Value) -> Result<()> {
@@ -359,8 +401,22 @@ fn configure(data: &Value) -> Result<()> {
             "enable-keyboard",
             if data["keyboard"] == true { "Y" } else { "N" },
         ),
-        ("enable-clipboard", "N"),
-        ("enable-file-transfer", "N"),
+        (
+            "enable-clipboard",
+            if access && data["clipboard"] == true {
+                "Y"
+            } else {
+                "N"
+            },
+        ),
+        (
+            "enable-file-transfer",
+            if access && data["files"] == true {
+                "Y"
+            } else {
+                "N"
+            },
+        ),
         ("enable-tunnel", "N"),
         ("enable-terminal", "N"),
         ("enable-remote-restart", "N"),
@@ -382,17 +438,17 @@ fn configure(data: &Value) -> Result<()> {
 }
 
 struct Controller {
-    window: Option<Child>,
+    windows: Vec<(String, Child)>,
 }
 
 impl Controller {
     fn command(&mut self, name: &str, data: &Value) -> Result<Value> {
-        if let Some(child) = self.window.as_mut() {
-            if child.try_wait().ok().flatten().is_some() {
-                self.window = None;
-                read("pwb-release")?;
+        self.windows.retain_mut(|(id, child)| {
+            if child.try_wait().ok().flatten().is_none() {
+                return true;
             }
-        }
+            read(&format!("pwb-release-{id}")).is_err()
+        });
         match name {
             "getStatus" | "getIdentity" | "getSession" => {
                 return serde_json::from_str(&read("pwb-status")?).map_err(|_| "service");
@@ -406,52 +462,65 @@ impl Controller {
                 ipc::set_permanent_password(secret).map_err(|_| "password")?;
             }
             "configure" => configure(data)?,
-            "connect" => {
+            "connect" | "transfer" => {
                 let id = data["id"]
                     .as_str()
                     .filter(|s| valid_id(s))
                     .ok_or("configuration")?;
-                if self.window.is_some() {
-                    return Err("busy");
-                }
+                let (prefix, option) = if name == "transfer" {
+                    ("files", "--file-transfer")
+                } else {
+                    ("reserve", "--connect")
+                };
                 let path = env::current_exe().map_err(|_| "service")?;
-                let ticket = read(&format!("pwb-reserve-{id}"))?;
+                let ticket = read(&format!("pwb-{prefix}-{id}"))?;
                 if ticket == "busy" {
                     return Err("busy");
                 }
                 match Command::new(path)
                     .env("PWB_WINDOW_TICKET", ticket)
-                    .args(["--connect", id])
+                    .args([option, id])
                     .spawn()
                 {
-                    Ok(window) => self.window = Some(window),
+                    Ok(window) => self.windows.push((id.to_owned(), window)),
                     Err(_) => {
-                        let _ = read("pwb-release");
+                        let _ = read(&format!("pwb-release-{id}"));
                         return Err("offline");
                     }
                 }
             }
             "disconnect" => {
-                self.close_window();
-                read("pwb-disconnect")?;
+                let peer = data
+                    .get("id")
+                    .map(|id| id.as_str().filter(|id| valid_id(id)).ok_or("configuration"))
+                    .transpose()?;
+                self.close_windows(peer);
+                if peer.is_none() {
+                    read("pwb-disconnect")?;
+                }
             }
             _ => return Err("unsupported"),
         }
         Ok(json!({}))
     }
 
-    fn close_window(&mut self) {
-        if let Some(mut window) = self.window.take() {
-            let _ = window.kill();
+    fn close_windows(&mut self, peer: Option<&str>) {
+        self.windows.retain_mut(|(id, window)| {
+            if peer.is_some() && peer != Some(id.as_str()) {
+                return true;
+            }
+            if window.kill().is_err() && window.try_wait().ok().flatten().is_none() {
+                return true;
+            }
             let _ = window.wait();
-            let _ = read("pwb-release");
-        }
+            read(&format!("pwb-release-{id}")).is_err()
+        });
     }
 }
 
 impl Drop for Controller {
     fn drop(&mut self) {
-        self.close_window();
+        self.close_windows(None);
     }
 }
 
@@ -476,7 +545,9 @@ pub fn run(probe: bool) -> Option<()> {
     {
         return None;
     }
-    let mut controller = Controller { window: None };
+    let mut controller = Controller {
+        windows: Vec::new(),
+    };
     if !probe {
         if !crate::platform::is_self_service_running() {
             thread::spawn(|| crate::start_server(true, false));
@@ -527,26 +598,44 @@ mod tests {
     use hbb_common::tokio::sync::mpsc::unbounded_channel;
 
     #[test]
-    fn disconnect_pending_and_claim_only_one_window() {
+    fn per_window_claims_and_disconnect() {
         let (sender, mut events) = unbounded_channel();
         {
-            let mut slot = SESSION.lock().unwrap();
-            assert!(slot.accept(7, "12345678", &sender));
-            assert!(!slot.accept(7, "12345679", &sender));
-            assert!(!slot.accept(8, "12345678", &sender));
+            let mut slots = SESSIONS.lock().unwrap();
+            assert!(slots.accept(7, "12345678", &sender));
+            assert!(!slots.accept(7, "12345679", &sender));
+            assert!(!slots.accept(8, "12345678", &sender));
         }
         assert_eq!(query("pwb-reserve-12345678").as_deref(), Some("busy"));
         query("pwb-disconnect");
         assert!(matches!(events.try_recv(), Ok(ipc::Data::Close)));
-        assert!(!SESSION.lock().unwrap().accept(7, "12345678", &sender));
+        assert!(!SESSIONS.lock().unwrap().accept(7, "12345678", &sender));
         release(7);
         let ticket = query("pwb-reserve-12345678").unwrap();
-        assert!(query(&format!("pwb-claim-12345679-{ticket}")).is_none());
-        let claim = format!("pwb-claim-12345678-{ticket}");
+        assert!(query(&format!("pwb-claim-screen-12345679-{ticket}")).is_none());
+        assert!(query(&format!("pwb-claim-files-12345678-{ticket}")).is_none());
+        let claim = format!("pwb-claim-screen-12345678-{ticket}");
         assert_eq!(query(&claim).as_deref(), Some("ok"));
         assert!(query(&claim).is_none());
-        assert!(!SESSION.lock().unwrap().accept(8, "12345678", &sender));
-        query("pwb-release");
-        assert!(SESSION.lock().unwrap().peer.is_empty());
+        assert!(!SESSIONS.lock().unwrap().accept(8, "12345678", &sender));
+        assert_eq!(query("pwb-files-12345678").as_deref(), Some("busy"));
+        let files = query("pwb-files-12345679").unwrap();
+        assert_eq!(
+            query(&format!("pwb-claim-files-12345679-{files}")).as_deref(),
+            Some("ok")
+        );
+        telemetry(r#"{"peer":"12345679","connected":true}"#);
+        assert!(!SESSIONS.lock().unwrap().0[0].connected);
+        assert!(SESSIONS.lock().unwrap().0[1].connected);
+        for id in ["12345680", "12345681"] {
+            assert_ne!(query(&format!("pwb-reserve-{id}")).as_deref(), Some("busy"));
+        }
+        assert_eq!(query("pwb-reserve-12345682").as_deref(), Some("busy"));
+        query("pwb-release-12345678");
+        assert_eq!(SESSIONS.lock().unwrap().0.len(), 3);
+        for id in ["12345679", "12345680", "12345681"] {
+            query(&format!("pwb-release-{id}"));
+        }
+        assert!(SESSIONS.lock().unwrap().0.is_empty());
     }
 }

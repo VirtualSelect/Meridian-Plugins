@@ -90,7 +90,7 @@ def customize(target):
             crate::meridian::run(std::env::args().nth(1).as_deref() == Some("--pwb-probe"));
             return None;
         }
-        Some("--connect") => {
+        Some("--connect") | Some("--file-transfer") => {
             let id = std::env::args().nth(2)?;
             if std::env::args().len() != 3 { return None; }
             crate::meridian::claim_window(&id)?;
@@ -99,6 +99,14 @@ def customize(target):
         _ => return None,
     }
     let mut args = Vec::new();''')
+    # Keep each ticketed session in the child process owned by the controller.
+    # Flutter reads its original --connect / --file-transfer arguments directly.
+    replace("src/core_main.rs",
+            '        return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);',
+            '        return Some(CoreMainAction::StartUi(Vec::new()));')
+    replace("flutter/windows/runner/main.cpp",
+            '  HWND hwnd = ::FindWindowW(getWindowClassName(), app_name.c_str());',
+            '  HWND hwnd = nullptr;')
     replace("src/ipc.rs", '                if name == "id" {\n                    value = Some(Config::get_id());', '''
                 if name.starts_with("pwb-") {
                     value = crate::meridian::query(&name);
@@ -138,28 +146,44 @@ def customize(target):
             tx_to_cm,
             pwb_disconnect: tx_from_cm_holder.clone(),""")
     replace(connection, '            if !self.check_login_scope(&lr).await {', '''
-            if lr.union.is_some() ||
+            let permitted = match lr.union.as_ref() {
+                None => true,
+                Some(login_request::Union::FileTransfer(_)) =>
+                    Config::get_option(keys::OPTION_ENABLE_FILE_TRANSFER) == "Y",
+                _ => false,
+            };
+            if !permitted ||
                 !crate::meridian::incoming(self.inner.id, &lr.my_id, &self.pwb_disconnect) {
                 self.send_login_error("设备已占用或未授权远程桌面").await;
                 return false;
             }
             if !self.check_login_scope(&lr).await {''')
-    replace(connection, '            active_conns_lock.retain(|&c| c != self.0);', '''
-            active_conns_lock.retain(|&c| c != self.0);
+    replace(connection, '            active_conns_lock.retain(|&c| c != self.0);',
+            '''            active_conns_lock.retain(|&c| c != self.0);
             crate::meridian::release(self.0);''')
-    replace(connection, '        self.lr.trusted_device_v2_token.clear();\n        self.authorized = true;', '''
-        if !crate::meridian::incoming(self.inner.id, &self.lr.my_id, &self.pwb_disconnect) {
+    replace(connection, '        self.lr.trusted_device_v2_token.clear();\n        self.authorized = true;',
+            '''        if !crate::meridian::incoming(self.inner.id, &self.lr.my_id, &self.pwb_disconnect) {
             return false;
         }
         self.lr.trusted_device_v2_token.clear();
         self.authorized = true;''')
     replace(connection, '                            log::info!("Change permission {} -> {}", name, enabled);', '''
-                            if enabled && (name != "keyboard" ||
-                                Config::get_option(keys::OPTION_ENABLE_KEYBOARD) == "N") { continue; }''')
+                            let permission = match name.as_str() {
+                                "keyboard" => keys::OPTION_ENABLE_KEYBOARD,
+                                "clipboard" => keys::OPTION_ENABLE_CLIPBOARD,
+                                "file" => keys::OPTION_ENABLE_FILE_TRANSFER,
+                                _ => "",
+                            };
+                            if enabled && (permission.is_empty() || Config::get_option(permission) != "Y") {
+                                continue;
+                            }''')
     replace(connection, '        use hbb_common::rendezvous_proto::control_permissions::Permission;', '''
-        if enable_prefix_option != keys::OPTION_ENABLE_KEYBOARD ||
-            Config::get_option(keys::OPTION_ENABLE_KEYBOARD) == "N" { return false; }
+        if !matches!(enable_prefix_option, keys::OPTION_ENABLE_KEYBOARD |
+            keys::OPTION_ENABLE_CLIPBOARD | keys::OPTION_ENABLE_FILE_TRANSFER) ||
+            Config::get_option(enable_prefix_option) != "Y" { return false; }
         use hbb_common::rendezvous_proto::control_permissions::Permission;''')
+    replace(connection, '        self.file && self.enable_file_transfer',
+            '        self.file && self.clipboard && self.enable_file_transfer')
     for signature, metric in [
         ("fn set_peer_info(&self, pi: &PeerInfo) {", '{"connected": true}'),
         ("fn set_connection_type(&self, is_secured: bool, direct: bool, stream_type: &str) {", '{"direct": direct}'),
@@ -184,9 +208,14 @@ def customize(target):
     tabs = "flutter/lib/desktop/pages/remote_tab_page.dart"
     replace(tabs, "import 'dart:convert';", "import 'dart:convert';\nimport 'dart:io' show exit;")
     replace(tabs, '.setTitle(getWindowNameWithId(id));', ".setTitle('Meridian · $id');")
+    file_tabs = "flutter/lib/desktop/pages/file_manager_tab_page.dart"
+    replace(file_tabs, "import 'dart:convert';", "import 'dart:convert';\nimport 'dart:io' show exit;")
+    replace(file_tabs, '.setTitle(getWindowNameWithId(id));', ".setTitle('Meridian · 文件传输 · $id');")
+    replace(file_tabs, '      WindowController.fromWindowId(windowId()).close();',
+            '      WindowController.fromWindowId(windowId()).close().whenComplete(() => exit(0));')
     replace(tabs, "      loopCloseWindow();", "      await loopCloseWindow();\n      exit(0);")
     replace("flutter/lib/desktop/pages/server_page.dart", "                  client.name,\n                  style: TextStyle(",
-            "                  'Meridian · \\u0024{client.name}',\n                  style: TextStyle(")
+            "                  'Meridian · \u0024{client.name}',\n                  style: TextStyle(")
     quality = "flutter/lib/models/model.dart"
     replace(quality, '  final _data = QualityMonitorData();', '''
   final _data = QualityMonitorData();
@@ -247,7 +276,7 @@ def customize(target):
         final direct = widget.ffi.ffiModel.direct;
         final route = direct == null ? '连接中' : (direct ? '直连' : '中继');
         return Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text('Meridian  ·  $route  \\u0024{quality.delay ?? "–"} ms  \\u0024{quality.fps ?? "–"} FPS',
+          child: Text('Meridian  ·  $route  \u0024{quality.delay ?? "–"} ms  \u0024{quality.fps ?? "–"} FPS',
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)));
       },
     ));''')
@@ -270,4 +299,4 @@ if __name__ == "__main__":
     extract(options.cache, options.target)
     if not options.bindings:
         customize(options.target)
-    print("Prepared MeridianRemote 1.0.0 from RustDesk 1.5.5", options.target)
+    print("Prepared MeridianRemote from RustDesk 1.5.5", options.target)
