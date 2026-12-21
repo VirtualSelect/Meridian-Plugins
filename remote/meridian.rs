@@ -21,6 +21,29 @@ extern "system" {
     fn GetNamedPipeServerProcessId(handle: *mut std::ffi::c_void, pid: *mut u32) -> i32;
 }
 
+#[link(name = "user32")]
+extern "system" {
+    fn GetWindowThreadProcessId(window: usize, pid: *mut u32) -> u32;
+}
+
+fn prompt_owner() -> usize {
+    let window = env::var("PWB_HOST_WINDOW")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(0);
+    let expected = env::var("PWB_HOST_PID")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok());
+    let mut pid = 0;
+    if window != 0
+        && unsafe { GetWindowThreadProcessId(window, &mut pid) } != 0
+        && expected == Some(pid)
+    {
+        return window;
+    }
+    0
+}
+
 #[repr(C)]
 struct Prompt {
     size: u32,
@@ -53,7 +76,7 @@ fn password() -> Result<String> {
     let target = wide("MeridianRemote");
     let prompt = Prompt {
         size: std::mem::size_of::<Prompt>() as u32,
-        parent: 0,
+        parent: prompt_owner(),
         message: hint.as_ptr(),
         caption: title.as_ptr(),
         banner: 0,
