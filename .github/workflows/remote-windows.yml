@@ -6,7 +6,6 @@ on:
       version:
         description: 远控组件版本
         required: true
-        default: 1.0.0
         type: string
   push:
     tags:
@@ -69,7 +68,6 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      MERIDIAN_REMOTE_SIGNING_KEY: ${{ secrets.MERIDIAN_REMOTE_SIGNING_KEY }}
       INPUT_VERSION: ${{ inputs.version }}
       VCPKG_ROOT: C:\vcpkg
       VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
@@ -77,6 +75,15 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Resolve the service and component version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $tag = "remote-v$env:INPUT_VERSION"
+          }
+          if ($tag -cnotmatch '^remote-v([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Release 标签必须是 remote-v<版本>。' }
+          "PWB_REMOTE_VERSION=$($Matches[1])" >> $env:GITHUB_ENV
       - name: Prepare pinned MeridianRemote source
         run: python remote/prepare.py engine
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -140,28 +147,24 @@ jobs:
           $release = 'flutter/build/windows/x64/runner/Release'
           Rename-Item -LiteralPath "$release/rustdesk.exe" -NewName MeridianRemote.exe
           Copy-Item -LiteralPath LICENCE, ../remote/BUILD.md -Destination $release
-          python ../remote/service.py $release
+          python ../remote/service.py $release --version $env:PWB_REMOTE_VERSION
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
           package-manager-cache: false
       - name: Sign, verify and stage component
         shell: pwsh
+        env:
+          MERIDIAN_REMOTE_SIGNING_KEY: ${{ secrets.MERIDIAN_REMOTE_SIGNING_KEY }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           if (!$env:MERIDIAN_REMOTE_SIGNING_KEY) { throw '请先配置 MERIDIAN_REMOTE_SIGNING_KEY。' }
-          $tag = $env:GITHUB_REF_NAME
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
-            if ($env:INPUT_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw '组件版本必须是三段数字。' }
-            $tag = "remote-v$env:INPUT_VERSION"
-          }
-          if ($tag -notmatch '^remote-v(\d+\.\d+\.\d+)$') { throw 'Release 标签必须是 remote-v<版本>。' }
-          $version = $Matches[1]
+          $version = $env:PWB_REMOTE_VERSION
+          $tag = "remote-v$version"
           $key = Join-Path $env:RUNNER_TEMP remote-signing.pem
           [IO.File]::WriteAllText($key, $env:MERIDIAN_REMOTE_SIGNING_KEY)
           $env:PWB_REMOTE_KEY = $key
           $env:PWB_REMOTE_SOURCE = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/meridian-remote-source.tar.gz"
-          $env:PWB_REMOTE_VERSION = $version
           $env:PWB_BUILD_DIST_DIR = Join-Path $env:GITHUB_WORKSPACE dist
           New-Item -ItemType Directory -Force -Path $env:PWB_BUILD_DIST_DIR | Out-Null
           node remote/pack-remote.mjs engine/flutter/build/windows/x64/runner/Release
@@ -173,11 +176,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $distribution | Out-Null
           Copy-Item -LiteralPath $versioned, $stable -Destination $distribution
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'meridian-remote-source.tar.gz') -Destination $distribution
-          Get-FileHash -Algorithm SHA256 (Join-Path $distribution 'meridian-remote-*.pwbremote') | ForEach-Object {
+          Get-FileHash -Algorithm SHA256 (Join-Path $distribution 'meridian-remote-*') | ForEach-Object {
             "$($_.Hash.ToLowerInvariant())  $($_.Path | Split-Path -Leaf)"
           } | Set-Content -Encoding ascii (Join-Path $distribution SHA256SUMS)
-          "REMOTE_VERSION=$version" >> $env:GITHUB_ENV
-          "REMOTE_TAG=$tag" >> $env:GITHUB_ENV
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: meridian-remote-distribution
@@ -198,7 +199,7 @@ jobs:
         with:
           name: meridian-remote-distribution
           path: dist
-      - name: Create or update stable Release
+      - name: Publish verified component and matching source
         run: |
           set -euo pipefail
           if [ -n "$INPUT_VERSION" ]; then
@@ -212,14 +213,11 @@ jobs:
             ([0-9]*.[0-9]*.[0-9]*) ;;
             (*) echo "组件版本无效" >&2; exit 1 ;;
           esac
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "Meridian Remote $version" \
-              --notes "Signed Windows x64 MeridianRemote component. The stable client URL is meridian-remote-windows-x64.pwbremote."
-          fi
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+          (cd dist && sha256sum --check SHA256SUMS)
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Meridian Remote $version" \
+            --notes "Windows x64 远控组件。支持多窗口、按授权使用剪贴板与文件传输。工具栏独立更新延迟与帧率，重连时重新采样。可在 Meridian 插件中心更新或导入下方签名组件。源码归档与校验清单随包提供。" \
             dist/meridian-remote-"$version"-windows-x64.pwbremote \
             dist/meridian-remote-windows-x64.pwbremote \
             dist/meridian-remote-source.tar.gz \
-            dist/SHA256SUMS \
-            --clobber
+            dist/SHA256SUMS

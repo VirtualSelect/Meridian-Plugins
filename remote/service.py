@@ -59,7 +59,7 @@ def build(directory, version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", required=True)
     options = parser.parse_args()
     release = options.directory.resolve()
     if not (release / "MeridianRemote.exe").is_file():
