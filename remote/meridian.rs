@@ -267,10 +267,15 @@ pub fn telemetry(value: &str) {
     };
     if let Some(direct) = data["direct"].as_bool() {
         state.route = if direct { "direct" } else { "relay" }.into();
+        state.latency = 0;
+        state.fps = 0;
+    }
+    // RustDesk sends delay probes and display frame counts in separate events.
+    if let Some(delay) = data["delay"].as_i64() {
+        state.latency = delay;
     }
     if let Some(fps) = data["fps"].as_i64() {
         state.fps = fps;
-        state.latency = data["delay"].as_i64().unwrap_or(0);
     }
     if data["connected"] == true {
         state.connected = true;
@@ -627,6 +632,24 @@ mod tests {
         telemetry(r#"{"peer":"12345679","connected":true}"#);
         assert!(!SESSIONS.lock().unwrap().0[0].connected);
         assert!(SESSIONS.lock().unwrap().0[1].connected);
+        telemetry(r#"{"peer":"12345678","direct":false}"#);
+        telemetry(r#"{"peer":"12345678","delay":28,"fps":null}"#);
+        telemetry(r#"{"peer":"12345678","delay":null,"fps":42}"#);
+        telemetry(r#"{"peer":"12345678","delay":31,"fps":null}"#);
+        {
+            let slots = SESSIONS.lock().unwrap();
+            let screen = &slots.0[0];
+            assert_eq!(screen.route, "relay");
+            assert_eq!((screen.latency, screen.fps), (31, 42));
+            assert_eq!((slots.0[1].latency, slots.0[1].fps), (0, 0));
+        }
+        telemetry(r#"{"peer":"12345678","direct":true}"#);
+        {
+            let slots = SESSIONS.lock().unwrap();
+            let screen = &slots.0[0];
+            assert_eq!(screen.route, "direct");
+            assert_eq!((screen.latency, screen.fps), (0, 0));
+        }
         for id in ["12345680", "12345681"] {
             assert_ne!(query(&format!("pwb-reserve-{id}")).as_deref(), Some("busy"));
         }

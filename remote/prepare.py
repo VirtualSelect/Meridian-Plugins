@@ -188,7 +188,7 @@ def customize(target):
         ("fn set_peer_info(&self, pi: &PeerInfo) {", '{"connected": true}'),
         ("fn set_connection_type(&self, is_secured: bool, direct: bool, stream_type: &str) {", '{"direct": direct}'),
         ("fn update_quality_status(&self, status: QualityStatus) {",
-         '{"fps": status.fps.values().copied().max().unwrap_or(0), "delay": status.delay}'),
+         '{"fps": status.fps.values().copied().max(), "delay": status.delay}'),
     ]:
         replace("src/flutter.rs", signature, signature + "\n        crate::meridian::report(serde_json::json!(" + metric + "));" )
     runner = "flutter/windows/runner/Runner.rc"
@@ -215,13 +215,21 @@ def customize(target):
             '      WindowController.fromWindowId(windowId()).close().whenComplete(() => exit(0));')
     replace(tabs, "      loopCloseWindow();", "      await loopCloseWindow();\n      exit(0);")
     replace("flutter/lib/desktop/pages/server_page.dart", "                  client.name,\n                  style: TextStyle(",
-            "                  'Meridian · \u0024{client.name}',\n                  style: TextStyle(")
+            "                  'Meridian · ${client.name}',\n                  style: TextStyle(")
     quality = "flutter/lib/models/model.dart"
     replace(quality, '  final _data = QualityMonitorData();', '''
   final _data = QualityMonitorData();
   bool meridianAutoQuality = false;
   String? _lastAppliedQuality;
   DateTime? _lastAdjustment;
+
+  void resetMeridianQuality() {
+    _data.delay = null;
+    _data.fps = null;
+    _lastAppliedQuality = null;
+    _lastAdjustment = null;
+    notifyListeners();
+  }
 
   void _adjustMeridianQuality() {
     final session = parent.target?.sessionId;
@@ -242,6 +250,12 @@ def customize(target):
     _lastAdjustment = null;
     _adjustMeridianQuality();
   }''')
+    replace(quality, '    _direct = direct;',
+            '    _direct = direct;\n    parent.target?.qualityMonitorModel.resetMeridianQuality();')
+    replace(quality, '    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);',
+            '''    _direct = null;
+    parent.target?.qualityMonitorModel.resetMeridianQuality();
+    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);''')
     replace(quality, "        _data.delay = evt['delay'];",
             "        _data.delay = evt['delay'];\n        _adjustMeridianQuality();")
     menu = "flutter/lib/common/widgets/toolbar.dart"
@@ -275,8 +289,16 @@ def customize(target):
         final quality = widget.ffi.qualityMonitorModel.data;
         final direct = widget.ffi.ffiModel.direct;
         final route = direct == null ? '连接中' : (direct ? '直连' : '中继');
+        final delay = int.tryParse(quality.delay ?? '');
+        final fps = quality.fps;
+        final labels = [
+          'Meridian',
+          route,
+          if (direct != null && delay != null && delay > 0) '$delay ms',
+          if (direct != null && fps != null && fps.isNotEmpty) '$fps FPS',
+        ];
         return Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text('Meridian  ·  $route  \u0024{quality.delay ?? "–"} ms  \u0024{quality.fps ?? "–"} FPS',
+          child: Text(labels.join('  ·  '), maxLines: 1,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)));
       },
     ));''')
