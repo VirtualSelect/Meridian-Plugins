@@ -15,6 +15,8 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node scripts/plugin.mjs check
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/build-office.mjs
       - run: node --test tests/*.test.mjs
       - name: Check web terminal with an in-memory SSH server
         working-directory: terminal
@@ -32,3 +34,21 @@ jobs:
         run: |
           node scripts/plugin.mjs catalog > "$RUNNER_TEMP/catalog.json"
           diff -u catalog/v1.preview.json "$RUNNER_TEMP/catalog.json"
+  office:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: node --test tests/office-engine.test.mjs tests/office-packages.test.mjs

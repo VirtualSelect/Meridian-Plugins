@@ -4,9 +4,9 @@
 
 [安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md) · [远控组件发布](docs/remote-release.md)
 
-## 办公中心工具规划
+## 办公中心工具
 
-[开发计划与验收约定](docs/office-tools.md)涵盖文档转换、PDF、图片、OCR 和文档助手。五个工具尚未发布，应用入口与文档库由 Meridian 主仓库维护。
+[开发计划与验收约定](docs/office-tools.md)涵盖文档转换、PDF、图片、OCR 和文档助手。五个工具已提供预览实现，随支持办公中心的 Meridian 版本交付，也可按工具生成独立签名包。应用入口与文档库由主仓库维护。
 
 ## 服务器管理
 
@@ -37,7 +37,7 @@ Windows x64 工作台使用独立的 MeridianRemote 组件。组件经过独立 
 
 ## 开发第一个插件
 
-使用 Node.js 24，在仓库根目录运行。开发工具无需安装依赖。
+使用 Node.js 24，在仓库根目录运行。SDK 1 数据插件工具无需安装依赖。运行完整测试前，请先在仓库根目录执行 `npm ci --ignore-scripts`。
 
 ```sh
 node scripts/plugin.mjs init ext-followup "行动跟进"

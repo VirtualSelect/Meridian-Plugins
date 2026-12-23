@@ -1,0 +1,15 @@
+{
+  "name": "meridian-office-tools",
+  "private": true,
+  "scripts": { "pack:office": "node scripts/package-office.mjs", "build": "node scripts/build-office.mjs", "test": "node --test tests/*.test.mjs" },
+  "devDependencies": {
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.3",
+    "papaparse": "5.5.3",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.624",
+    "tesseract.js": "6.0.1"
+  }
+}

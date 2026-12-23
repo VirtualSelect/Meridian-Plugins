@@ -4,13 +4,13 @@ import test from 'node:test';
 import plan from '../docs/office-tools.json' with { type: 'json' };
 
 test('office roadmap stays separate from installable SDK 1 records', async () => {
-  assert.equal(plan.status, 'planned');
+  assert.equal(plan.status, 'preview');
   assert.equal(plan.schema, 1);
   assert.deepEqual(Object.keys(plan.tools).sort(), ['document-ai', 'document-converter', 'image-tools', 'ocr', 'pdf-tools']);
   const catalog = await readFile(new URL('../catalog/v1.preview.json', import.meta.url), 'utf8');
   for (const [tool, actions] of Object.entries(plan.tools)) {
     assert(!catalog.includes('"' + tool + '"'));
-    assert.match(await readFile(new URL('../' + tool + '/README.md', import.meta.url), 'utf8'), /规划/);
+    assert.match(await readFile(new URL('../' + tool + '/README.md', import.meta.url), 'utf8'), /预览/);
     assert(actions.length);
     assert.equal(new Set(actions.map(a => a.id)).size, actions.length);
     for (const { id, phase, runsOn, from, to } of actions) {
