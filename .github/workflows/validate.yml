@@ -52,3 +52,11 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: node --test tests/office-engine.test.mjs tests/office-packages.test.mjs tests/word-layout.test.mjs
+      - name: Check offline install and advanced conversion
+        if: runner.os == 'Linux'
+        run: |
+          kit="$RUNNER_TEMP/office-kit"
+          python3 -I scripts/offline-office.py prepare "$kit"
+          checksum=$(sha256sum "$kit/kit.json" | cut -d' ' -f1)
+          python3 -I scripts/offline-office.py install "$kit" "$checksum" "$RUNNER_TEMP/office-env"
+          MERIDIAN_OFFICE_PYTHON="$RUNNER_TEMP/office-env/bin/python" node --test tests/advanced.test.mjs

@@ -43,3 +43,30 @@ npm run pack:office -- 0.2.1 dist/pdf-0.2.1 pdf-tools
 - [文档助手](../document-ai/index.mjs) 提供指令模板和输入校验。模型鉴权、用户确认、去重和记账由宿主完成。模型请求禁止后台重放。
 - [Office 转 PDF](../document-converter/office.mjs) 仅接收管理员配置的绝对路径。服务部署须由隔离执行器限制网络、目录、子进程及内存。不要给不可信文档直接开放未隔离的 LibreOffice。组件不处理云盘、宏、外链或密码保护文件。
 - 预览实现与验收目标分开维护。五个工具在宿主内独立启停，共用一份固定构建。尚未发布独立原生安装包。构建产物含第三方组件，分发时须保留 LICENSES.txt。
+
+## 准备离线资源和可选高级引擎
+
+浏览器组件、PDF 工作线程、OCR 引擎、简体中文及英文语言包都由宿主随版本提供。打开工作台后无需公网即可使用，浏览器仍需访问本机或内网工作台。使用模型功能时，联网及费用取决于模型设置。
+
+高级 PDF 转换使用 [独立脚本](../document-converter/advanced.py) 和 [固定版本依赖](../document-converter/requirements.txt)。脚本由宿主按清单校验。浏览器签名包不能替换主机程序。推荐在与目标机相同的系统、架构和 Python 小版本上准备，已在 macOS arm64、CPython 3.12 上验证。需要 Python 3.11 或以上、pip 和 venv，以及适配平台的二进制 wheel。Windows 可将下方 python3 换为对应的 python.exe。
+
+在联网构建机的插件仓库中执行以下命令。目录必须全新，准备时通过 npm 和 PyPI 取得依赖。可在 prepare 后追加 `--font /path/to/licensed-font.otf` 携带有分发许可的 TTF、OTF 或 WOFF2，最大 32 MiB。
+
+```sh
+npm ci --ignore-scripts
+npm run build
+python3 -I scripts/offline-office.py prepare ../office-kit
+```
+
+记录输出的 SHA256 并通过独立可信渠道传递。将整个 office-kit 目录复制到离线设备，使用与准备端同版本的可信 [管理脚本](../scripts/offline-office.py) 校验及安装。将下面的 DIGEST 替换为上述摘要。
+
+```sh
+python3 -I scripts/offline-office.py verify ../office-kit DIGEST
+python3 -I scripts/offline-office.py install ../office-kit DIGEST ../office-env
+```
+
+安装只向新建虚拟环境写入依赖，使用本地 wheel 和 `--no-index --no-deps`。验证成功后输出解释器绝对路径。资源清单校验涵盖系统、架构、Python 版本、工作线程、语言包、依赖及可选字体。保留包内许可证，按各依赖和字体的许可使用。资源包不包含工作台、Python 解释器、LibreOffice 或模型。宿主静态文件应随配套版本更新，禁止手动覆盖运行中的安装目录。
+
+本机可信样本可在工作台进程环境设置 `MERIDIAN_OFFICE_PYTHON` 为输出的解释器路径。共享服务器应指向管理员提供的隔离执行器。执行器接收 `-I -B advanced.py probe|docx|xlsx`，保留当前任务临时目录，仅允许读取运行环境、读写本次目录，禁网并限制内存、CPU 和进程树。Python 的 -I 不提供系统沙箱。无法隔离不可信文件时保持关闭。
+
+测试时设置相同变量后执行 `npm test`，覆盖合并表头、底色、矢量图、公式截图、Excel 字符串、越界页码。宿主另行验证已签名插件、OCR、离线资源及浏览器端到端转换。

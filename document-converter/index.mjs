@@ -321,7 +321,9 @@ async function textPDF(text, o, check, images) {
       y += height * ratio + 12;
       continue;
     }
-    const font = /^#+ /.test(paragraph) ? 'bold 36px sans-serif' : '26px sans-serif';
+    const font =
+      (/^#+ /.test(paragraph) ? 'bold 36px ' : '26px ') +
+      (o.offlineFont ? 'MeridianOffline, sans-serif' : 'sans-serif');
     const chars = [...paragraph];
     for (let i = 0; i < Math.max(1, chars.length); ) {
       if (y > h - margin - 48) {

@@ -59,7 +59,14 @@ export async function recognize(file, o, check, signal) {
       );
       if (out) {
         const scanned = await PDFDocument.load(data.pdf);
-        out.addPage((await out.copyPages(scanned, [0]))[0]);
+        const [copy] = await out.copyPages(scanned, [0]);
+        if (page) {
+          // Tesseract may interpret raster pixels as points. Retain the source
+          // page size and apply the same transform to the image and OCR text.
+          const { width, height } = page.getViewport({ scale: 1 });
+          copy.scale(width / copy.getWidth(), height / copy.getHeight());
+        }
+        out.addPage(copy);
       }
       c.width = 0;
       page?.cleanup();

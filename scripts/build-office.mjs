@@ -67,8 +67,10 @@ await writeFile(
     .replace(/[ \t]+$/gm, '')
     .trimEnd() + '\n',
 );
+const advanced = ['advanced.py', 'requirements.txt'];
+for (const name of advanced) await copyFile('document-converter/' + name, dir + name);
 const files = {};
-for (const name of ['tools.js', 'engine.mjs', 'LICENSES.txt', ...Object.keys(assets)]) {
+for (const name of ['tools.js', 'engine.mjs', 'LICENSES.txt', ...advanced, ...Object.keys(assets)]) {
   files[name] = createHash('sha256')
     .update(await readFile(dir + name))
     .digest('hex');
