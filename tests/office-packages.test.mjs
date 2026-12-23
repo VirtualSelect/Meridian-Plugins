@@ -48,3 +48,64 @@ test('merge with per-file ranges and reject ambiguous ranges', async () => {
   );
   await assert.rejects(arrange([f, f], { range: '2;1;2' }, () => {}));
 });
+
+test('PDF table columns stay aligned across empty cells and CJK fragments', () => {
+  const token = (str, x, y) => ({ str, width: 10, height: 10, transform: [10, 0, 0, 10, x, y] });
+  const rows = textRows(
+    [
+      token('名称', 10, 20),
+      token('数量', 100, 20),
+      token('金额', 200, 20),
+      token('⽉', 10, 40),
+      token('报', 20, 40),
+      token('001', 200, 40),
+      token('7', 100, 60),
+      token('18.00', 200, 60),
+    ],
+    { convertToViewportPoint: (x, y) => [x, y] },
+  );
+  assert.deepEqual(rows[1], ['月报', '', '001']);
+  assert.deepEqual(rows[2], ['', '7', '18.00']);
+});
+test('editable Word pages retain the image layer, tab positions, font and page geometry', async () => {
+  const image = {
+    id: 1,
+    name: 'media/page-1.png',
+    fullPage: true,
+    width: 520,
+    height: 660,
+    bytes: new Uint8Array([1, 2, 3]),
+  };
+  const run = { size: 12, family: 'Arial', bold: true, color: '174778', text: 'A&B' };
+  const lines = [
+    {
+      y: 45,
+      size: 12,
+      cells: [
+        { x: 30, runs: [run] },
+        { x: 280, runs: [{ ...run, text: '001' }] },
+      ],
+    },
+  ];
+  const result = officePackage(
+    [
+      { ...image, image, lines },
+      { width: 700, height: 420, lines: [] },
+    ],
+    false,
+    new Map([[1, image]]),
+  );
+  const entries = unzipSync(new Uint8Array(await result.arrayBuffer()));
+  const xml = strFromU8(entries['word/document.xml']);
+  assert.deepEqual(entries['word/media/page-1.png'], image.bytes);
+  assert.match(strFromU8(entries['word/_rels/document.xml.rels']), /Id="img1".*media\/page-1.png/);
+  assert.match(
+    xml,
+    /wp:anchor.*behindDoc="1".*relativeFrom="page".*cx="6604000" cy="8382000".*r:embed="img1"/,
+  );
+  assert.match(xml, /w:pos="5600".*w:b\/.*174778.*A&amp;B.*<w:tab\/>.*001/);
+  assert.match(
+    xml,
+    /w:w="10400" w:h="13200" w:orient="portrait".*w:w="14000" w:h="8400" w:orient="landscape"/,
+  );
+});

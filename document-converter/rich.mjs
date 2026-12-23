@@ -77,18 +77,27 @@ export async function noteExport(note) {
   return { text: (note.title ? '# ' + note.title + '\n\n' : '') + (await visit(doc)), images };
 }
 
-export function drawing({ id, width, height, fullPage }, section = '') {
-  const scale = fullPage ? ((1 - 4 / height) * 4) / 3 : Math.min(1, 600 / width, 850 / height);
-  const extent =
-    'cx="' + Math.round(width * scale * 9525) + '" cy="' + Math.round(height * scale * 9525) + '"';
+export function drawing({ id, width, height, fullPage, figure }, inline = false) {
+  const floating = fullPage && !inline;
+  // PDF coordinates are points. Inline note pictures use CSS pixels instead.
+  const unit = fullPage
+    ? 12700 * (inline && !figure ? Math.min(1 - 4 / height, 1 - 1 / width) : 1)
+    : 9525 * Math.min(1, 600 / width, 850 / height);
+  const extent = 'cx="' + Math.round(width * unit) + '" cy="' + Math.round(height * unit) + '"';
+  const position = floating
+    ? '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">' +
+      '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+    : '<wp:inline distT="0" distB="0" distL="0" distR="0">';
   return (
-    '<w:p>' +
-    (fullPage
-      ? '<w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/>' + section + '</w:pPr>'
-      : '') +
-    '<w:r><w:drawing><wp:inline><wp:extent ' +
+    (fullPage ? '' : '<w:p>') +
+    (inline ? '<w:r><w:rPr><w:sz w:val="2"/></w:rPr>' : '<w:r>') +
+    '<w:drawing>' +
+    position +
+    '<wp:extent ' +
     extent +
-    '/><wp:docPr id="' +
+    '/>' +
+    (floating ? '<wp:wrapNone/>' : '') +
+    '<wp:docPr id="' +
     id +
     '" name="image' +
     id +
@@ -105,6 +114,9 @@ export function drawing({ id, width, height, fullPage }, section = '') {
     '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ' +
     extent +
     '/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
-    '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+    '</pic:pic></a:graphicData></a:graphic>' +
+    (floating ? '</wp:anchor>' : '</wp:inline>') +
+    '</w:drawing></w:r>' +
+    (fullPage ? '' : '</w:p>')
   );
 }

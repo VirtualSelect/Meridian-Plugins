@@ -37,7 +37,7 @@ npm run pack:office -- 0.2.1 dist/pdf-0.2.1 pdf-tools
 
 ## 当前预览版
 
-- [文档转换](../document-converter/index.mjs) 处理文本、结构化笔记、Office 文档与表格。带图片的 Markdown 输出为 ZIP。表格使用字符串交换，公式不执行，DOCX 与 Markdown 交换简单表格和标题。PDF 可按文字坐标重建段落或表格，也可将整页图片嵌入 DOCX。请人工核对多栏和复杂表格。
+- [文档转换](../document-converter/index.mjs) 处理文本、结构化笔记、Office 文档与表格。带图片的 Markdown 输出为 ZIP。表格使用字符串交换，公式不执行，DOCX 与 Markdown 交换简单表格和标题。PDF 转 Word 默认按原坐标重建文字，规则网格转为带边框、底色和空单元格的 Word 表格。独立插图优先嵌入正文，复杂图层保留为背景。整页图片模式使用正文内嵌图片，另可仅提取文字。扫描页或复杂版式会自动按页回退并报告页码。PDF 转 Excel 会参考相邻行的列位置。Word 转 Markdown 将正文内嵌图片随文打包。请人工核对多栏和复杂表格。
 - [PDF](../pdf-tools/index.mjs) 与 [图片](../image-tools/index.mjs) 在浏览器内运行。图片可裁剪、旋转和镜像。PDF 页码使用从 1 起算的范围，多文件可用英文分号分别选页，压缩可将 PDF 栅格化，不适用于需保留文本层的文档。
 - [OCR](../ocr/index.mjs) 使用同源的中英文 Tesseract 语言包，扫描结果附页码、低置信度词和坐标，阈值可配置。任务完成或取消时终止 Worker。
 - [文档助手](../document-ai/index.mjs) 提供指令模板和输入校验。模型鉴权、用户确认、去重和记账由宿主完成。模型请求禁止后台重放。

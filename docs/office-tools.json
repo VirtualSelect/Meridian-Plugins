@@ -6,7 +6,7 @@
       { "id": "export-note", "phase": "P0-A", "runsOn": ["browser"], "from": ["note", "md", "txt"], "to": ["pdf", "docx", "md", "txt"] },
       { "id": "office-to-pdf", "phase": "P0-B", "runsOn": ["desktop", "server"], "from": ["docx", "xlsx", "pptx"], "to": ["pdf"] },
       { "id": "rebuild-document", "phase": "P2", "runsOn": ["browser"], "from": ["pdf"], "to": ["docx", "xlsx"] },
-      { "id": "extract-document", "phase": "P1", "runsOn": ["browser"], "from": ["docx"], "to": ["md"] },
+      { "id": "extract-document", "phase": "P1", "runsOn": ["browser"], "from": ["docx"], "to": ["md", "zip"] },
       { "id": "export-table", "phase": "P1", "runsOn": ["browser"], "from": ["xlsx"], "to": ["csv"] },
       { "id": "import-table", "phase": "P1", "runsOn": ["browser"], "from": ["csv"], "to": ["xlsx", "json"] }
     ],

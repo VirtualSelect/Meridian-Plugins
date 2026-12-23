@@ -74,16 +74,16 @@ export async function readPDF(file, fn, check) {
     const doc = await task.promise;
     check();
     pages('', doc.numPages);
-    return await fn(doc);
+    return await fn(doc, pdf.OPS);
   } finally {
     await task.destroy();
   }
 }
 
-export async function raster(page, scale = 1.6) {
+export async function raster(page, scale = 1.6, operationsFilter) {
   const viewport = page.getViewport({ scale });
   const c = canvas(viewport.width, viewport.height);
-  await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport }).promise;
+  await page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport, operationsFilter }).promise;
   return c;
 }
 

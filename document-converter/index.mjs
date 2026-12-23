@@ -1,4 +1,5 @@
 import { zipSync, strToU8, strFromU8 } from 'fflate';
+import { wordPages } from './word-pages.mjs';
 import { noteExport, drawing } from './rich.mjs';
 import Papa from 'papaparse';
 import { PDFDocument } from 'pdf-lib';
@@ -81,87 +82,11 @@ export function officePackage(content, table = false, images = new Map()) {
           .join(''),
       );
     }
-    const lines = content.split(/\r?\n/);
-    const cells = (line) =>
-      line
-        ?.trim()
-        .match(/^\|(.+)\|$/)?.[1]
-        .split(/(?<!\\)\|/)
-        .map((v) => v.trim().replaceAll('\\|', '|'));
-    const paragraph = (text, bold = false) =>
-      '<w:p><w:r>' +
-      (bold ? '<w:rPr><w:b/></w:rPr>' : '') +
-      '<w:t xml:space="preserve">' +
-      xml(text) +
-      '</w:t></w:r></w:p>';
-    let body = '',
-      lastSection = '<w:sectPr/>';
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      if (images.has(line)) {
-        const img = images.get(line);
-        let section = '';
-        if (img.fullPage) {
-          const { width, height } = img;
-          if (!(width >= 72 && height >= 72 && width <= 1584 && height <= 1584))
-            throw Error('页面尺寸超出 Word 支持范围');
-          lastSection =
-            '<w:sectPr><w:pgSz w:w="' +
-            Math.round(width * 20) +
-            '" w:h="' +
-            Math.round(height * 20) +
-            '" w:orient="' +
-            (width > height ? 'landscape' : 'portrait') +
-            '"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
-          if (i < lines.length - 1) section = lastSection;
-        }
-        body += drawing(img, section);
-        continue;
-      }
-      if (line === '\f') {
-        body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-        continue;
-      }
-      const header = cells(line),
-        divider = cells(lines[i + 1]);
-      if (
-        header &&
-        header.length <= 63 &&
-        header.length === divider?.length &&
-        divider.every((v) => /^:?-{3,}:?$/.test(v))
-      ) {
-        const rows = [header];
-        i++;
-        while (cells(lines[i + 1])?.length === header.length) rows.push(cells(lines[++i]));
-        body +=
-          '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid>' +
-          '<w:gridCol/>'.repeat(header.length) +
-          '</w:tblGrid>' +
-          rows
-            .map(
-              (row, n) =>
-                '<w:tr>' + row.map((v) => '<w:tc>' + paragraph(v, n === 0) + '</w:tc>').join('') + '</w:tr>',
-            )
-            .join('') +
-          '</w:tbl>';
-        continue;
-      }
-      const heading = line.match(/^(#{1,6})\s+/);
-      if (heading)
-        body +=
-          '<w:p><w:pPr><w:pStyle w:val="Heading' +
-          heading[1].length +
-          '"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>' +
-          xml(line.slice(heading[0].length)) +
-          '</w:t></w:r></w:p>';
-      else body += paragraph(line);
-    }
     files[path] =
       '<w:document xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:w="' +
       mainNS +
       'wordprocessingml/2006/main"><w:body>' +
-      body +
-      lastSection +
+      (Array.isArray(content) ? wordPages(content, xml) : markdownBody(content, images)) +
       '</w:body></w:document>';
   }
   return new Blob(
@@ -176,6 +101,64 @@ export function officePackage(content, table = false, images = new Map()) {
   );
 }
 
+function markdownBody(content, images) {
+  const lines = content.split(/\r?\n/);
+  const cells = (line) =>
+    line
+      ?.trim()
+      .match(/^\|(.+)\|$/)?.[1]
+      .split(/(?<!\\)\|/)
+      .map((v) => v.trim().replaceAll('\\|', '|'));
+  const paragraph = (text, bold = false) =>
+    '<w:p><w:r>' +
+    (bold ? '<w:rPr><w:b/></w:rPr>' : '') +
+    '<w:t xml:space="preserve">' +
+    xml(text) +
+    '</w:t></w:r></w:p>';
+  let body = '';
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (images.has(line)) {
+      body += drawing(images.get(line));
+      continue;
+    }
+    const header = cells(line),
+      divider = cells(lines[i + 1]);
+    if (
+      header &&
+      header.length <= 63 &&
+      header.length === divider?.length &&
+      divider.every((v) => /^:?-{3,}:?$/.test(v))
+    ) {
+      const rows = [header];
+      i++;
+      while (cells(lines[i + 1])?.length === header.length) rows.push(cells(lines[++i]));
+      body +=
+        '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid>' +
+        '<w:gridCol/>'.repeat(header.length) +
+        '</w:tblGrid>' +
+        rows
+          .map(
+            (row, n) =>
+              '<w:tr>' + row.map((v) => '<w:tc>' + paragraph(v, n === 0) + '</w:tc>').join('') + '</w:tr>',
+          )
+          .join('') +
+        '</w:tbl>';
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+/);
+    if (heading)
+      body +=
+        '<w:p><w:pPr><w:pStyle w:val="Heading' +
+        heading[1].length +
+        '"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>' +
+        xml(line.slice(heading[0].length)) +
+        '</w:t></w:r></w:p>';
+    else body += paragraph(line);
+  }
+  return body + '<w:sectPr/>';
+}
+
 const elements = (node, tag) => [...node.getElementsByTagNameNS('*', tag)];
 function parse(files, path) {
   if (!files.has(path)) throw Error('文档缺少所选内容');
@@ -184,17 +167,54 @@ function parse(files, path) {
   return doc;
 }
 
-export function extractDoc(files) {
+export function extractDoc(files, images) {
   const body = elements(parse(files, 'word/document.xml'), 'body')[0];
-  const text = (node) =>
-    elements(node, 't')
-      .map((t) => t.textContent)
-      .join('');
+  const relationships = 'word/_rels/document.xml.rels';
+  const media = new Map();
+  if (images && files.has(relationships)) {
+    for (const link of elements(parse(files, relationships), 'Relationship')) {
+      const target = link.getAttribute('Target') || '';
+      if (!link.getAttribute('Type')?.endsWith('/image') || link.getAttribute('TargetMode') === 'External')
+        continue;
+      const path = target.startsWith('/') ? target.slice(1) : 'word/' + target;
+      if (/^word\/media\/[^/\\]+$/i.test(path)) media.set(link.getAttribute('Id'), path);
+    }
+  }
+  function picture(id) {
+    if (!images) return '';
+    const path = media.get(id),
+      bytes = files.get(path);
+    const suffix = path?.match(/\.(png|jpe?g|gif|webp)$/i)?.[1].toLowerCase();
+    if (!bytes || !suffix) return '[图片格式不支持或文件缺失]';
+    if (!images.has(path))
+      images.set(path, { name: 'media/image-' + (images.size + 1) + '.' + suffix, bytes });
+    return '![图片](' + images.get(path).name + ')';
+  }
+  function text(node) {
+    let value = '';
+    for (const el of node.getElementsByTagName('*')) {
+      if (el.localName === 't') value += el.textContent;
+      if (el.localName === 'tab' && el.parentElement?.localName === 'r') value += '\t';
+      if (el.localName === 'br') value += '\n';
+      if (el.localName === 'blip') value += picture(el.getAttributeNS(rel, 'embed'));
+      if (el.localName === 'imagedata') value += picture(el.getAttributeNS(rel, 'id'));
+    }
+    return value;
+  }
   const out = [];
   for (const node of body.children) {
     if (node.localName === 'tbl') {
+      if (elements(node, 'tblCaption')[0]?.getAttribute('w:val') === 'Meridian figure') {
+        for (const cell of elements(node, 'tc')) {
+          for (const paragraph of elements(cell, 'p')) {
+            const value = text(paragraph);
+            if (value) out.push(value);
+          }
+        }
+        continue;
+      }
       const rows = elements(node, 'tr').map((row) =>
-        elements(row, 'tc').map((cell) => text(cell).replaceAll('|', '\\|')),
+        elements(row, 'tc').map((cell) => text(cell).replaceAll('\n', ' ').replaceAll('|', '\\|')),
       );
       if (rows.length) {
         rows.splice(
@@ -207,7 +227,8 @@ export function extractDoc(files) {
     } else {
       const style = elements(node, 'pStyle')[0]?.getAttribute('w:val') || '';
       const level = Number(style.match(/^Heading([1-6])$/i)?.[1]);
-      if (node.localName === 'p' || text(node)) out.push((level ? '#'.repeat(level) + ' ' : '') + text(node));
+      const content = text(node);
+      if (content) out.push((level ? '#'.repeat(level) + ' ' : '') + content);
     }
   }
   return out.join('\n\n');
@@ -324,9 +345,15 @@ export async function convert(file, action, o, check) {
   if (action === 'extract-document' || action === 'export-table') {
     const tables = action === 'export-table';
     const files = readPackage(bytes, tables ? 'xlsx' : 'docx');
-    return new Blob([tables ? spreadsheet(files, o) : extractDoc(files)], {
-      type: tables ? 'text/csv' : 'text/markdown',
-    });
+    if (tables) return new Blob([spreadsheet(files, o)], { type: 'text/csv' });
+    const pictures = o.textOnly ? null : new Map();
+    const md = extractDoc(files, pictures);
+    if (pictures?.size) {
+      const entries = { 'document.md': strToU8(md) };
+      for (const { name, bytes } of pictures.values()) entries[name] = bytes;
+      return new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' });
+    }
+    return new Blob([md], { type: 'text/markdown' });
   }
   if (bytes.length > 4 * 1024 * 1024) throw Error('文本超过 4 MiB，请拆分');
   let text = new TextDecoder(o.encoding || 'utf-8', { fatal: true }).decode(bytes);

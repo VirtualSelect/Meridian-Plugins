@@ -51,4 +51,4 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
-      - run: node --test tests/office-engine.test.mjs tests/office-packages.test.mjs
+      - run: node --test tests/office-engine.test.mjs tests/office-packages.test.mjs tests/word-layout.test.mjs
