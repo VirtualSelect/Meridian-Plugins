@@ -4,6 +4,10 @@
 
 [安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md) · [远控组件发布](docs/remote-release.md)
 
+## Windows 服务器管理
+
+[Meridian Terminal](terminal/README.md) 在 Windows x64 工作台 v1.23.0 及以上版本提供多会话 SSH 终端、服务器分组和 SFTP。组件独立签名，支持插件中心安装及离线导入 `.pwbplugin`。终端组件使用独立更新索引，远控组件继续使用原有的稳定地址。
+
 ## Windows 远程桌面
 
 Windows x64 工作台使用独立的 MeridianRemote 组件。组件经过独立 Ed25519 密钥签名，客户端从最新稳定组件地址直接下载并验签。远控构建、源码归档、服务安装程序和发布说明位于 remote/。

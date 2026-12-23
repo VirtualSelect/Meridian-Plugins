@@ -1,0 +1,88 @@
+name: Terminal Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Terminal version matching manifest.json'
+        type: string
+        required: true
+  push:
+    paths: ['terminal/**', '.github/workflows/terminal-windows.yml']
+  pull_request:
+    paths: ['terminal/**', '.github/workflows/terminal-windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: terminal
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Sign release package
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          MERIDIAN_TERMINAL_SIGNING_KEY: ${{ secrets.MERIDIAN_TERMINAL_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:VERSION -cne (Get-Content -Raw manifest.json | ConvertFrom-Json).version) { throw 'Version mismatch' }
+          node package.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: terminal-distribution
+          path: |
+            terminal/dist/*.pwbplugin
+            terminal/dist/terminal.json
+            terminal/dist/*.tar.gz
+            terminal/dist/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-24.04
+    concurrency: terminal-publish
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: terminal-distribution
+      - name: Publish signed version and advance the Terminal channel
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          tag="terminal-v$VERSION"
+          if gh release view terminal-channel >/dev/null 2>&1; then
+            gh release download terminal-channel -p terminal.json -O previous.json
+            current=$(jq -r .entry.version previous.json)
+            dpkg --compare-versions "$VERSION" gt "$current"
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false \
+            --title "Meridian Terminal $VERSION" --notes "Windows x64 · SSH 与 SFTP，最低宿主 Meridian 1.23.0。" \
+            *.pwbplugin *.tar.gz terminal.json SHA256SUMS
+          if test -e previous.json; then
+            gh release upload terminal-channel terminal.json --clobber
+          else
+            gh release create terminal-channel --target "$GITHUB_SHA" --latest=false --prerelease \
+              --title "Terminal update index" --notes "Signed update index for Meridian Terminal." terminal.json
+          fi
