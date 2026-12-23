@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "status": "planned",
+  "tools": {
+    "document-converter": [
+      { "id": "export-note", "phase": "P0-A", "runsOn": ["browser"], "from": ["note", "md", "txt"], "to": ["pdf", "docx", "md", "txt"] },
+      { "id": "office-to-pdf", "phase": "P0-B", "runsOn": ["desktop", "server"], "from": ["docx", "xlsx", "pptx"], "to": ["pdf"] },
+      { "id": "extract-document", "phase": "P1", "runsOn": ["browser"], "from": ["docx"], "to": ["md"] },
+      { "id": "export-table", "phase": "P1", "runsOn": ["browser"], "from": ["xlsx"], "to": ["csv"] },
+      { "id": "import-table", "phase": "P1", "runsOn": ["browser"], "from": ["csv"], "to": ["xlsx", "json"] }
+    ],
+    "pdf-tools": [
+      { "id": "arrange-pages", "phase": "P0-A", "runsOn": ["browser"], "from": ["pdf"], "to": ["pdf"] },
+      { "id": "render-pages", "phase": "P0-A", "runsOn": ["browser"], "from": ["pdf"], "to": ["png", "jpg"] },
+      { "id": "extract-text", "phase": "P1", "runsOn": ["browser"], "from": ["pdf"], "to": ["txt", "md"] },
+      { "id": "finish-pdf", "phase": "P1", "runsOn": ["browser"], "from": ["pdf"], "to": ["pdf"] }
+    ],
+    "image-tools": [
+      { "id": "images-to-pdf", "phase": "P0-A", "runsOn": ["browser"], "from": ["jpg", "png"], "to": ["pdf"] },
+      { "id": "resize-image", "phase": "P1", "runsOn": ["browser"], "from": ["jpg", "png"], "to": ["jpg", "png"] }
+    ],
+    "ocr": [
+      { "id": "recognize-pages", "phase": "P1", "runsOn": ["desktop", "server"], "from": ["pdf", "jpg", "png"], "to": ["txt", "pdf"] }
+    ],
+    "document-ai": [
+      { "id": "summarize-selection", "phase": "P2", "runsOn": ["model"], "from": ["txt"], "to": ["md"] },
+      { "id": "compare-revisions", "phase": "P2", "runsOn": ["model"], "from": ["txt"], "to": ["md"] }
+    ]
+  }
+}

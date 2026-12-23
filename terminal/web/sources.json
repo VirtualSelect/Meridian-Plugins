@@ -1,0 +1,4 @@
+{
+  "shared": ["frontend/files.tsx", "frontend/sidebar.tsx", "frontend/style.css", "protocol/client.ts"],
+  "web": ["frontend/app.tsx", "frontend/console.tsx", "frontend/forms.tsx", "engine/session.mjs", "sftp/files.mjs", "storage/directory.mjs"]
+}

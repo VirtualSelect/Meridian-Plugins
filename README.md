@@ -4,7 +4,13 @@
 
 [安装与升级](docs/integration.md) · [开发规范](docs/sdk-1.md) · [提交插件](CONTRIBUTING.md) · [目录发布流程](docs/distribution.md) · [远控组件发布](docs/remote-release.md)
 
-## Windows 服务器管理
+## 办公中心工具规划
+
+[开发计划与验收约定](docs/office-tools.md)涵盖文档转换、PDF、图片、OCR 和文档助手。五个工具尚未发布，应用入口与文档库由 Meridian 主仓库维护。
+
+## 服务器管理
+
+[Terminal 网页组件](terminal/web/README.md) 面向 macOS、Linux 本机工作台和浏览器部署版，随支持它的 Meridian 宿主构建。源码和测试在这里维护，管理员权限与工作台接入由宿主提供。
 
 [Meridian Terminal](terminal/README.md) 在 Windows x64 工作台 v1.23.0 及以上版本提供多会话 SSH 终端、服务器分组和 SFTP。组件独立签名，支持插件中心安装及离线导入 `.pwbplugin`。终端组件使用独立更新索引，远控组件继续使用原有的稳定地址。
 
