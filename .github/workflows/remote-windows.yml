@@ -132,6 +132,7 @@ jobs:
           New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\vcpkg-bincache" -Force | Out-Null
           Push-Location flutter
           flutter pub get --enforce-lockfile
+          flutter test --no-pub test/meridian_quality_test.dart
           Pop-Location
           & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet x64-windows-static --x-install-root="$env:VCPKG_ROOT/installed"
       - name: Archive component source and license
@@ -142,7 +143,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $features = python build.py --portable --flutter --skip-portable-pack --hwcodec --vram --print-features
-          cargo test --locked --release --lib --features "$features" meridian::tests
+          cargo test --locked --release --lib --features "$features" meridian::
           python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           $release = 'flutter/build/windows/x64/runner/Release'
           Rename-Item -LiteralPath "$release/rustdesk.exe" -NewName MeridianRemote.exe
@@ -216,7 +217,7 @@ jobs:
           (cd dist && sha256sum --check SHA256SUMS)
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Meridian Remote $version" \
-            --notes "Windows x64 远控组件。支持多窗口、按授权使用剪贴板与文件传输。工具栏独立更新延迟与帧率，重连时重新采样。可在 Meridian 插件中心更新或导入下方签名组件。源码归档与校验清单随包提供。" \
+            --notes "Windows x64 远控组件。点击信号格查看延迟、抖动、探测丢包率、接收速率及解码帧率。中继模式测量本机到中继服务器的 ICMP 超时比例。自动画质结合线路和网络波动调整。可在 Meridian 插件中心更新或导入签名组件。" \
             dist/meridian-remote-"$version"-windows-x64.pwbremote \
             dist/meridian-remote-windows-x64.pwbremote \
             dist/meridian-remote-source.tar.gz \

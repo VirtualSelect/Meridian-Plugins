@@ -1,4 +1,6 @@
 //! Windows-only adapter for the Meridian build of RustDesk.
+pub(crate) mod quality;
+
 use crate::ipc;
 use hbb_common::config::{self, Config};
 use hbb_common::tokio::sync::mpsc::UnboundedSender;

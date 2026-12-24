@@ -44,16 +44,103 @@ def extract(cache, target):
                     dest.chmod(0o755)
 
 
+def install_quality(target, replace):
+    (target / "src/meridian").mkdir(exist_ok=True)
+    shutil.copyfile(HERE / "quality.rs", target / "src/meridian/quality.rs")
+    for name in ("meridian_quality.dart", "meridian_quality_widget.dart"):
+        shutil.copyfile(HERE / name, target / "flutter/lib" / name)
+    (target / "flutter/test").mkdir(exist_ok=True)
+    shutil.copyfile(HERE / "meridian_quality_test.dart", target / "flutter/test/meridian_quality_test.dart")
+
+    # Only the OS endpoint of the selected, connected socket may be probed.
+    # Wrapped transports (proxies, WebSocket, WebRTC) intentionally have no fallback address.
+    tcp = "libs/hbb_common/src/tcp.rs"
+    replace(tcp, "pub trait TcpStreamTrait: AsyncRead + AsyncWrite + Unpin {}", """
+pub trait TcpStreamTrait: AsyncRead + AsyncWrite + Unpin {
+    fn meridian_tcp_addr(&self) -> Option<SocketAddr> where Self: 'static;
+}""")
+    replace(tcp, "impl<R: AsyncRead + AsyncWrite + Unpin> TcpStreamTrait for R {}", """
+impl<R: AsyncRead + AsyncWrite + Unpin> TcpStreamTrait for R {
+    fn meridian_tcp_addr(&self) -> Option<SocketAddr> where Self: 'static {
+        (self as &dyn std::any::Any).downcast_ref::<tokio::net::TcpStream>()?.peer_addr().ok()
+    }
+}""")
+    kcp = "src/kcp_stream.rs"
+    replace(kcp, "pub struct KcpStream {", """pub struct KcpStream {
+    pub(crate) meridian_addr: Option<SocketAddr>,""")
+    field = "                    stop_sender: Some(stop_sender),"
+    replace(kcp, field, field + "\n                    meridian_addr: udp_socket.peer_addr().ok(),", expected=2)
+
+    io = "src/client/io_loop.rs"
+    replace(io, "                let mut fps_instant = Instant::now();", """
+                let mut fps_instant = Instant::now();
+                let mut probe_addr = if is_secured && self.handler.is_default() && !config::Config::is_proxy() {
+                    match (&peer, &kcp) {
+                        (_, Some(stream)) => stream.meridian_addr,
+                        (Stream::Tcp(tcp), None) => tcp.0.get_ref().0.as_ref().meridian_tcp_addr(),
+                        _ => None,
+                    }
+                } else { None };
+                let mut probe = None;""")
+    replace(io, "    frame_count: Arc<RwLock<usize>>,", """    frame_count: Arc<RwLock<usize>>,
+    received: usize,""")
+    replace(io, "            frame_count: frame_count.clone(),", """            frame_count: frame_count.clone(),
+            received: 0,""")
+    replace(io, "                frame_count: Default::default(),", """                frame_count: Default::default(),
+                received: 0,""")
+    replace(io, "                    if Self::contains_key_frame(&vf) {", """                    thread.received += 1;
+                    if Self::contains_key_frame(&vf) {""")
+    replace(io, '                            let speed = format!("{:.2}kB/s", speed as f32 / 1024 as f32);',
+            '''                            let bytes_per_second = speed;
+                            let speed = format!("{:.2}kB/s", speed as f32 / 1024 as f32);''')
+    replace(io, """                            let fps = self.video_threads.iter().map(|(k, v)| {
+                                // Correcting the inaccuracy of status_timer
+                                (k.clone(), (*v.frame_count.read().unwrap() as i32) * 1000 / elapsed as i32)
+                            }).collect::<HashMap<usize, i32>>();
+                            self.video_threads.iter().for_each(|(_, v)| {
+                                *v.frame_count.write().unwrap() = 0;
+                            });""", """                            if self.is_connected {
+                                if let Some(addr) = probe_addr.take() {
+                                    probe = crate::meridian::quality::Probe::start(addr.ip());
+                                }
+                            }
+                            let mut frames = HashMap::new();
+                            let mut fps = HashMap::new();
+                            for (&display, video) in self.video_threads.iter_mut() {
+                                // Read and clear under the same lock so no decoded frame can be lost.
+                                let decoded = std::mem::take(&mut *video.frame_count.write().unwrap());
+                                let received = std::mem::take(&mut video.received);
+                                frames.insert(display, (received, decoded));
+                                fps.insert(display, crate::meridian::quality::fps(decoded, elapsed));
+                            }
+                            let sample = serde_json::json!({
+                                "ms": elapsed as u64,
+                                "bytes": bytes_per_second,
+                                "frames": frames,
+                                "probe": if self.is_connected {
+                                    probe.as_ref().map(|p| p.sample()).unwrap_or("unavailable")
+                                } else { "" }
+                            }).to_string();""")
+    replace(io, "                                speed: Some(speed),", """                                speed: Some(speed),
+                                meridian_sample: sample,""")
+    replace("src/client/helper.rs", "pub struct QualityStatus {", """pub struct QualityStatus {
+    pub meridian_sample: String,""")
+    replace("src/flutter.rs", '                ("speed", &status.speed.map_or(NULL, |it| it)),',
+            '''                ("speed", &status.speed.map_or(NULL, |it| it)),
+                ("meridian_sample", &status.meridian_sample),''')
+
+
 def customize(target):
-    def replace(file, original, replacement):
+    def replace(file, original, replacement, expected=1):
         path = target / file
         content = path.read_text(encoding="utf-8")
-        if content.count(original) != 1:
+        if content.count(original) != expected:
             raise ValueError(f"Upstream source mismatch in {file}: {original[:60]}")
         path.write_text(content.replace(original, replacement), encoding="utf-8", newline="\n")
 
     assets = ROOT / "remote" / "assets"
     shutil.copyfile(ROOT / "remote" / "meridian.rs", target / "src/meridian.rs")
+    install_quality(target, replace)
     for icon in ("flutter/windows/runner/resources/app_icon.ico", "flutter/assets/icon.ico",
                  "res/icon.ico", "res/tray-icon.ico"):
         shutil.copyfile(assets / "Meridian.ico", target / icon)
@@ -217,15 +304,18 @@ def customize(target):
     replace("flutter/lib/desktop/pages/server_page.dart", "                  client.name,\n                  style: TextStyle(",
             "                  'Meridian · ${client.name}',\n                  style: TextStyle(")
     quality = "flutter/lib/models/model.dart"
+    replace(quality, "import 'dart:convert';", "import 'dart:convert';\nimport '../meridian_quality.dart';")
     replace(quality, '  final _data = QualityMonitorData();', '''
-  final _data = QualityMonitorData();
+  var _data = QualityMonitorData();
+  var link = MeridianQuality();
+  final _linkClock = Stopwatch()..start();
   bool meridianAutoQuality = false;
   String? _lastAppliedQuality;
   DateTime? _lastAdjustment;
 
-  void resetMeridianQuality() {
-    _data.delay = null;
-    _data.fps = null;
+  void resetMeridianQuality([bool? direct, String? transport]) {
+    _data = QualityMonitorData();
+    link = MeridianQuality(direct: direct, transport: transport);
     _lastAppliedQuality = null;
     _lastAdjustment = null;
     notifyListeners();
@@ -233,12 +323,11 @@ def customize(target):
 
   void _adjustMeridianQuality() {
     final session = parent.target?.sessionId;
-    final delay = int.tryParse(_data.delay ?? '');
-    if (!meridianAutoQuality || session == null || delay == null) return;
+    if (!meridianAutoQuality || session == null) return;
+    final choice = link.autoQuality();
+    if (choice == null || choice == _lastAppliedQuality) return;
     final now = DateTime.now();
     if (_lastAdjustment != null && now.difference(_lastAdjustment!).inSeconds < 8) return;
-    final choice = delay > 145 ? 'low' : (delay < 45 ? 'best' : 'balanced');
-    if (choice == _lastAppliedQuality) return;
     _lastAppliedQuality = choice;
     _lastAdjustment = now;
     bind.sessionSetImageQuality(sessionId: session, value: choice);
@@ -251,13 +340,32 @@ def customize(target):
     _adjustMeridianQuality();
   }''')
     replace(quality, '    _direct = direct;',
-            '    _direct = direct;\n    parent.target?.qualityMonitorModel.resetMeridianQuality();')
+            '    _direct = direct;\n    parent.target?.qualityMonitorModel.resetMeridianQuality(direct, streamType);')
     replace(quality, '    bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);',
             '''    _direct = null;
     parent.target?.qualityMonitorModel.resetMeridianQuality();
     bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);''')
-    replace(quality, "        _data.delay = evt['delay'];",
-            "        _data.delay = evt['delay'];\n        _adjustMeridianQuality();")
+    replace(quality, "  updateQualityStatus(Map<String, dynamic> evt) {", """
+  updateQualityStatus(Map<String, dynamic> evt) {
+    final pi = parent.target?.ffiModel.pi;
+    final selected = pi?.currentDisplay;
+    link.update(evt, selected == kAllDisplayValue ? null : selected,
+        _linkClock.elapsedMilliseconds);
+    link.resolution = pi?.getCurDisplays()
+        .map((screen) => '${screen.width} × ${screen.height}').join(' / ');
+    if (evt['delay'] != null && evt['delay'] != '') _adjustMeridianQuality();""")
+    overlay = "flutter/lib/common/widgets/overlay.dart"
+    replace(overlay, """                      // let delay be 0 if fps is 0
+                      _row(
+                          "Delay",
+                          "${qualityMonitorModel.data.delay == null ? '-' : (qualityMonitorModel.data.fps ?? "").replaceAll(' ', '').replaceAll('0', '').isEmpty ? 0 : qualityMonitorModel.data.delay}ms",""",
+            """                      _row('信号', qualityMonitorModel.link.label),
+                      _row('探测丢包', qualityMonitorModel.link.lossText),
+                      _row('抖动', qualityMonitorModel.link.jitter == null
+                          ? '—' : '${qualityMonitorModel.link.jitter} ms'),
+                      _row(
+                          "Delay",
+                          qualityMonitorModel.link.latency == null ? '—' : '${qualityMonitorModel.link.latency} ms',""")
     menu = "flutter/lib/common/widgets/toolbar.dart"
     replace(menu, '''  final groupValue =
       await bind.sessionGetImageQuality(sessionId: ffi.sessionId) ?? '';
@@ -281,26 +389,13 @@ def customize(target):
     replace(menu, "        child: Text(translate('Optimize reaction time')),", "        child: const Text('流畅'),")
     replace(menu, "        child: Text(translate('Balanced')),", "        child: const Text('均衡'),")
     toolbar = "flutter/lib/desktop/widgets/remote_toolbar.dart"
+    replace(toolbar, "import 'dart:convert';", "import 'dart:convert';\nimport '../../meridian_quality_widget.dart';")
     replace(toolbar, "    toolbarItems.add(_PinMenu(state: widget.state));", '''
     toolbarItems.add(_PinMenu(state: widget.state));
-    toolbarItems.add(AnimatedBuilder(
-      animation: widget.ffi.qualityMonitorModel,
-      builder: (context, child) {
-        final quality = widget.ffi.qualityMonitorModel.data;
-        final direct = widget.ffi.ffiModel.direct;
-        final route = direct == null ? '连接中' : (direct ? '直连' : '中继');
-        final delay = int.tryParse(quality.delay ?? '');
-        final fps = quality.fps;
-        final labels = [
-          'Meridian',
-          route,
-          if (direct != null && delay != null && delay > 0) '$delay ms',
-          if (direct != null && fps != null && fps.isNotEmpty) '$fps FPS',
-        ];
-        return Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text(labels.join('  ·  '), maxLines: 1,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)));
-      },
+    toolbarItems.add(MeridianQualityButton(
+      changes: widget.ffi.qualityMonitorModel,
+      read: () => widget.ffi.qualityMonitorModel.link,
+      horizontal: isHorizontal,
     ));''')
     replace(toolbar, '''    toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
     if (!isWeb) {
