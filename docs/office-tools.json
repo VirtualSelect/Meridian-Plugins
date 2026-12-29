@@ -5,6 +5,7 @@
     "document-converter": [
       { "id": "export-note", "phase": "P0-A", "runsOn": ["browser"], "from": ["note", "md", "txt"], "to": ["pdf", "docx", "md", "txt"] },
       { "id": "office-to-pdf", "phase": "P0-B", "runsOn": ["desktop", "server"], "from": ["docx", "xlsx", "pptx"], "to": ["pdf"] },
+      { "id": "legacy-office", "phase": "P1", "runsOn": ["desktop", "server"], "from": ["doc", "xls", "ppt"], "to": ["docx", "xlsx", "pptx"] },
       { "id": "rebuild-document", "phase": "P2", "runsOn": ["browser", "desktop", "server"], "from": ["pdf"], "to": ["docx", "xlsx"] },
       { "id": "extract-document", "phase": "P1", "runsOn": ["browser"], "from": ["docx"], "to": ["md", "zip"] },
       { "id": "export-table", "phase": "P1", "runsOn": ["browser"], "from": ["xlsx"], "to": ["csv"] },
@@ -22,6 +23,9 @@
     ],
     "ocr": [
       { "id": "recognize-pages", "phase": "P1", "runsOn": ["browser"], "from": ["pdf", "jpg", "png"], "to": ["txt", "pdf"] }
+    ],
+    "document-translator": [
+      { "id": "translate-document", "phase": "P1", "runsOn": ["browser", "desktop", "server"], "from": ["txt", "md", "pdf", "jpg", "png", "docx", "xlsx", "pptx", "csv", "html"], "to": ["txt", "md", "pdf", "png", "jpg", "docx", "xlsx", "zip", "original"] }
     ],
     "document-ai": [
       { "id": "summarize-selection", "phase": "P2", "runsOn": ["model"], "from": ["txt"], "to": ["md"] },

@@ -59,11 +59,14 @@ export async function arrange(files, o, check) {
   return o.split ? results : [await pdfBlob(out)];
 }
 
-export async function readPDF(file, fn, check) {
+export async function readPDF(file, fn, check, assetRoot = '/platform/office/') {
+  if (assetRoot !== '/platform/office/' && assetRoot !== '/mobile/translation/')
+    throw Error('未授权的 PDF 资源位置');
   const pdf = await import('pdfjs-dist/build/pdf.mjs');
-  pdf.GlobalWorkerOptions.workerSrc = '/platform/office/pdf.worker.js';
+  const data = await file.arrayBuffer();
+  pdf.GlobalWorkerOptions.workerSrc = assetRoot + 'pdf.worker.js';
   const task = pdf.getDocument({
-    data: await file.arrayBuffer(),
+    data,
     isEvalSupported: false,
     useWasm: false,
     useSystemFonts: true,

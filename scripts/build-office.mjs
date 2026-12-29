@@ -8,17 +8,21 @@ const dir = 'dist/office/';
 await mkdir(dir, { recursive: true });
 const licences = new Set();
 for (const [entry, platform, outfile] of [
-  ['index', 'browser', 'tools.js'],
-  ['server', 'node', 'engine.mjs'],
+  ['office/index', 'browser', 'tools.js'],
+  ['office/server', 'node', 'engine.mjs'],
+  ['document-translator/index', 'browser', 'translator.js'],
 ]) {
   const result = await build({
-    entryPoints: ['office/' + entry + '.mjs'],
+    entryPoints: [entry + '.mjs'],
     outfile: dir + outfile,
     platform,
     format: 'esm',
     bundle: true,
     charset: 'utf8',
     target: platform === 'node' ? 'node22' : 'es2022',
+    // The PDF writer's data contains a required space before a newline.
+    // Emit escaped strings for this bundle so whitespace tools cannot eat it.
+    supported: outfile === 'translator.js' ? { 'template-literal': false } : undefined,
     metafile: true,
     minify: true,
     legalComments: 'inline',
@@ -70,7 +74,7 @@ await writeFile(
 const advanced = ['advanced.py', 'requirements.txt'];
 for (const name of advanced) await copyFile('document-converter/' + name, dir + name);
 const files = {};
-for (const name of ['tools.js', 'engine.mjs', 'LICENSES.txt', ...advanced, ...Object.keys(assets)]) {
+for (const name of ['tools.js', 'translator.js', 'engine.mjs', 'LICENSES.txt', ...advanced, ...Object.keys(assets)]) {
   files[name] = createHash('sha256')
     .update(await readFile(dir + name))
     .digest('hex');

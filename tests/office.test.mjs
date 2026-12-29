@@ -6,7 +6,7 @@ import plan from '../docs/office-tools.json' with { type: 'json' };
 test('office roadmap stays separate from installable SDK 1 records', async () => {
   assert.equal(plan.status, 'preview');
   assert.equal(plan.schema, 1);
-  assert.deepEqual(Object.keys(plan.tools).sort(), ['document-ai', 'document-converter', 'image-tools', 'ocr', 'pdf-tools']);
+  assert.deepEqual(Object.keys(plan.tools).sort(), ['document-ai', 'document-converter', 'document-translator', 'image-tools', 'ocr', 'pdf-tools']);
   const catalog = await readFile(new URL('../catalog/v1.preview.json', import.meta.url), 'utf8');
   for (const [tool, actions] of Object.entries(plan.tools)) {
     assert(!catalog.includes('"' + tool + '"'));

@@ -1,16 +1,21 @@
 # 办公中心工具开发计划
 
-五个工具已有预览实现。执行 `npm ci --ignore-scripts`、`node scripts/build-office.mjs` 和 `node --test tests/*.test.mjs` 验证。输出位于 dist/office，宿主按 manifest.json 的摘要固定资源。[动作清单](office-tools.json) 供两仓库核对设计，只描述候选输入、输出、阶段和执行位置。清单不授予权限，不是安装包，也不会出现在 SDK 1 数据插件目录。没有主仓库访问权限也可在这里维护工具和测试。
+六个工具已有预览实现。执行 `npm ci --ignore-scripts`、`node scripts/build-office.mjs` 和 `node --test tests/*.test.mjs` 验证。输出位于 dist/office，宿主按 manifest.json 的摘要固定资源。[动作清单](office-tools.json) 供两仓库核对设计，只描述候选输入、输出、阶段和执行位置。清单不授予权限，不是安装包，也不会出现在 SDK 1 数据插件目录。没有主仓库访问权限也可在这里维护工具和测试。
 
 | 工具 | 首次交付 | 负责的操作 |
 | --- | --- | --- |
-| [文档转换](../document-converter/README.md) | P0-A，P0-B 扩展 | 笔记导出、Office 转 PDF、表格交换 |
+| [文档转换](../document-converter/README.md) | P0-A，P0-B 与 P1 扩展 | 笔记导出、Office 转 PDF、表格交换、旧版 Office 转可编辑格式 |
 | [PDF 工具](../pdf-tools/README.md) | P0-A | 页面编排、逐页导出、文本提取与压缩 |
 | [图片工具](../image-tools/README.md) | P0-A | 图片转 PDF、尺寸和质量调整 |
 | [文字识别](../ocr/README.md) | P1 | 扫描页识别、可搜索 PDF、校对坐标 |
+| [文档翻译](../document-translator/README.md) | P1 | 分析及导出均在设备上完成。译文引擎、按次转交和接续权限由工作台单独校验 |
 | [文档助手](../document-ai/README.md) | P2 | 授权选段摘要、版本对比 |
 
 [Meridian 办公中心](https://github.com/VirtualSelect/Meridian/blob/main/docs/document-center.md) 负责入口、文档库、模板、文件授权、任务、预览、保存和业务联动。插件只接收当前任务的输入，返回产物和警告。SSH/SFTP 由 [Terminal](../terminal/web/README.md) 独立维护，不授予文档工具远程访问能力。
+
+## 文档翻译的固定资源
+
+单独构建 `translator.js`，只有分析文件或导出时才需要加载。宿主按同一构建的 `manifest.json` 逐件核对。PDF 和文字识别只允许原办公中心或已配对随身版的同源静态资源。格式模块不读取模型、用户配置或语言包目录，不请求任何外部翻译服务。宿主持有原件并按编号传回已完成的译文。仅在用户选择时向本次授权的工作台交付选段。此组件不接受独立 `.moffice` 代码替换。
 
 ## 独立签名包
 
@@ -42,7 +47,8 @@ npm run pack:office -- 0.2.1 dist/pdf-0.2.1 pdf-tools
 - [OCR](../ocr/index.mjs) 使用同源的中英文 Tesseract 语言包，扫描结果附页码、低置信度词和坐标，阈值可配置。任务完成或取消时终止 Worker。
 - [文档助手](../document-ai/index.mjs) 提供指令模板和输入校验。模型鉴权、用户确认、去重和记账由宿主完成。模型请求禁止后台重放。
 - [Office 转 PDF](../document-converter/office.mjs) 仅接收管理员配置的绝对路径。服务部署须由隔离执行器限制网络、目录、子进程及内存。不要给不可信文档直接开放未隔离的 LibreOffice。组件不处理云盘、宏、外链或密码保护文件。
-- 预览实现与验收目标分开维护。五个工具在宿主内独立启停，共用一份固定构建。尚未发布独立原生安装包。构建产物含第三方组件，分发时须保留 LICENSES.txt。
+- [旧版 Office 转换](../document-converter/office.mjs) 的 `officeModern` 由宿主单独启用，默认关闭。仅在授权后将原件副本交给指定电脑或服务器，DOC、XLS、PPT 分别转为 DOCX、XLSX、PPTX，再按现代文档导入。输入和输出各限 25 MiB，超时 120 秒。OLE 头与目录仅用于初筛，不能证明文件安全。必须单独配置受信任的隔离执行器绝对路径，禁网，限制任务目录、进程树、内存及 CPU，禁用宏与外部更新。没有隔离条件时请自行另存为新格式。插件不查找系统程序，不回退到 Office 转 PDF 组件。转换后重新校验文档包，复杂排版、公式和图表需人工核对。模拟执行器仅验证接口与拒绝路径，真实转换质量另验。
+- 预览实现与验收目标分开维护。六个工具在宿主内独立启停，共用一份固定构建。尚未发布独立原生安装包。构建产物含第三方组件，分发时须保留 LICENSES.txt。
 
 ## 准备离线资源和可选高级引擎
 
