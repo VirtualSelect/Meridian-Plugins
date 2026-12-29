@@ -380,6 +380,5 @@ export class Documents {
     this.mode('raw');
     this.find = { replace };
     this.render();
-    requestAnimationFrame(() => this.host.querySelector('[aria-label="查找内容"]')?.focus());
   }
 }

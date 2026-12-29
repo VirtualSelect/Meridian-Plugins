@@ -30,7 +30,7 @@ function Editor({ app, doc }) {
         },
         scroll(index, pos) { selectSource(input, pos); },
       };
-      if (doc === app.active && navigator.userActivation.isActive) input.focus();
+      if (doc === app.active && !app.find && navigator.userActivation.isActive) input.focus();
     } else {
       try { doc.editor = mountEditor(input, doc, app); }
       catch (error) {
@@ -50,6 +50,8 @@ function Editor({ app, doc }) {
 }
 
 function Find({ app }) {
+  const search = useRef();
+  useLayoutEffect(() => { search.current.focus(); }, [app.find]);
   const [term, setTerm] = useState('');
   const [replacement, setReplacement] = useState('');
   const matches = term ? app.active.text.split(term).length - 1 : 0;
@@ -74,7 +76,7 @@ function Find({ app }) {
     if (pos >= 0) selectSource(input, pos, pos + term.length);
   }
   return <div className="find">
-    <input aria-label="查找内容" placeholder="查找" value={term} onChange={e => setTerm(e.target.value)}
+    <input ref={search} aria-label="查找内容" placeholder="查找" value={term} onChange={e => setTerm(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) next(); }}/>
     <small>{matches} 处</small>
     <button onClick={() => next()}>下一个</button>
