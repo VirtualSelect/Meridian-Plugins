@@ -38,6 +38,7 @@ test('real editor package and channel round trip offline with an ephemeral key',
   const first = verified(catalog([entry], privateKey), publicKey);
   assert.equal(first.entries[0].sha256, entry.sha256);
   assert.throws(() => catalog([entry], privateKey, first), /Version/);
+  assert.throws(() => verifyPackage(Buffer.concat([bytes, Buffer.alloc(1)]), publicKey));
   bytes[bytes.length - 1] ^= 1;
   assert.throws(() => verifyPackage(bytes, publicKey));
 });

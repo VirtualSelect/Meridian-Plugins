@@ -30,7 +30,7 @@ function Editor({ app, doc }) {
         },
         scroll(index, pos) { selectSource(input, pos); },
       };
-      if (doc === app.active) input.focus();
+      if (doc === app.active && navigator.userActivation.isActive) input.focus();
     } else {
       try { doc.editor = mountEditor(input, doc, app); }
       catch (error) {

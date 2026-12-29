@@ -44,13 +44,15 @@ export async function buildPackage(folder, key, override = {}) {
   }
   await collect('');
   for (const file of [manifest.entry, manifest.icon, 'LICENSES.txt']) assert(files.some(row => row.path === file));
-  const signed = envelope({ format: 'meridian-web-v1', manifest, files, encoding: 'gzip' }, key);
+  const payload = Buffer.concat(contents);
+  assert(payload.length <= 32 * 1024 * 1024 && files.length <= 512);
+  const compressed = gzipSync(payload);
+  const signed = envelope({ format: 'meridian-web-v1', manifest, files, encoding: 'gzip', payloadHash:hash(compressed) }, key);
   const header = Buffer.alloc(10);
   header.write('MWEB1\n');
   header.writeUInt32LE(signed.length, 6);
-  const payload = Buffer.concat(contents);
-  assert(payload.length <= 32 * 1024 * 1024 && signed.length <= 256 * 1024 && files.length <= 512);
-  const bytes = Buffer.concat([header, signed, gzipSync(payload)]);
+  assert(signed.length <= 256 * 1024);
+  const bytes = Buffer.concat([header, signed, compressed]);
   assert(bytes.length <= 32 * 1024 * 1024);
   const url = channel + manifest.id + '-v' + manifest.version + '/' + archiveName(manifest);
   return { bytes, entry: { ...manifest, size: bytes.length, sha256: hash(bytes), url } };
@@ -62,6 +64,7 @@ export function verifyPackage(bytes, key) {
   const pkg = verified(bytes.subarray(10, offset), key);
   assert.equal(pkg.format, 'meridian-web-v1');
   assert.equal(pkg.encoding, 'gzip');
+  assert.equal(hash(bytes.subarray(offset)), pkg.payloadHash);
   const payload = gunzipSync(bytes.subarray(offset), { maxOutputLength: 32 * 1024 * 1024 });
   offset = 0;
   for (const file of pkg.files) {

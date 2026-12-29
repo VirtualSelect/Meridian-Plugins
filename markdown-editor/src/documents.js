@@ -73,15 +73,6 @@ export class Documents {
     return false;
   }
 
-  destroy() {
-    clearTimeout(this.hideNotice);
-    this.dialog?.answer(null);
-    for (const doc of this.tabs) {
-      clearTimeout(doc.timer);
-      if (doc.staged !== doc.version && !doc.saving) this.stage(doc);
-    }
-  }
-
   change(doc, text) {
     if (doc.text === text || !this.tabs.includes(doc)) return;
     doc.text = text;
