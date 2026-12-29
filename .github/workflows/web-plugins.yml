@@ -1,0 +1,91 @@
+name: Web plugins
+on:
+  push:
+    paths: ['markdown-editor/**', 'web-sdk/**', 'examples/web-greeting/**', 'scripts/*web*.mjs', '.github/workflows/web-plugins.yml']
+  pull_request:
+    paths: ['markdown-editor/**', 'web-sdk/**', 'examples/web-greeting/**', 'scripts/*web*.mjs', '.github/workflows/web-plugins.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        required: true
+        description: Version matching markdown-editor/manifest.json
+      initialize:
+        type: boolean
+        default: false
+        description: Create the first Web channel only
+
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --prefix markdown-editor --ignore-scripts
+      - run: node scripts/build-web-plugin.mjs
+      - run: npm test --prefix markdown-editor
+      - run: node scripts/pack-web-plugin.mjs markdown-editor dist/trial --trial
+      - run: node scripts/verify-web-plugin.mjs dist/trial/markdown-editor-*.pwbplugin dist/trial/web-plugins.pub
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    environment: web-plugin-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency: web-plugins-publish
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node -e "if (require('./markdown-editor/manifest.json').version !== process.env.VERSION) process.exit(1)"
+      - run: npm ci --prefix markdown-editor --ignore-scripts
+      - run: node scripts/build-web-plugin.mjs
+      - if: inputs.initialize == false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download web-channel -p web-plugins-v1.json -O previous.json
+      - name: Sign the version and index
+        env:
+          WEB_PRIVATE_PEM: ${{ secrets.MERIDIAN_WEB_SIGNING_KEY }}
+        run: |
+          umask 077
+          export MERIDIAN_WEB_SIGNING_KEY="$RUNNER_TEMP/web-signing.pem"
+          trap 'rm -f "$MERIDIAN_WEB_SIGNING_KEY"' EXIT
+          printf '%s' "$WEB_PRIVATE_PEM" > "$MERIDIAN_WEB_SIGNING_KEY"
+          unset WEB_PRIVATE_PEM
+          if [ -f previous.json ]; then
+            node scripts/pack-web-plugin.mjs markdown-editor dist/release previous.json
+          else
+            node scripts/pack-web-plugin.mjs markdown-editor dist/release
+          fi
+          node scripts/verify-web-plugin.mjs dist/release/markdown-editor-*.pwbplugin dist/release/web-plugins.pub
+      - name: Publish immutable assets before advancing the signed index
+        working-directory: dist/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INITIALIZE: ${{ inputs.initialize }}
+        run: |
+          tag="markdown-editor-v$VERSION"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "Markdown $VERSION" --notes "Meridian Web API 1" *.pwbplugin *.tar.gz *.json LICENSES.txt SHA256SUMS web-plugins.pub
+          if [ "$INITIALIZE" = true ]; then
+            gh release create web-channel --target "$GITHUB_SHA" --latest=false --title "Meridian Web plugins" --notes "Signed plugin channel" web-plugins-v1.json
+          else
+            gh release upload web-channel web-plugins-v1.json --clobber
+          fi

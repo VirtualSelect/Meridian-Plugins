@@ -1,0 +1,1 @@
+{ "name": "meridian-web-sdk", "type": "module", "version": "1.0.0", "private": true, "main": "client.js", "types": "types.d.ts" }

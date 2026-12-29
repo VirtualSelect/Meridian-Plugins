@@ -1,0 +1,37 @@
+{
+  "id": "markdown-editor",
+  "name": "Markdown 编辑器",
+  "version": "1.1.0",
+  "type": "web",
+  "webApiVersion": 1,
+  "publisher": "Meridian",
+  "minHost": "1.25.4",
+  "description": "编辑本机 Markdown 文档，支持即时渲染、多标签、公式和流程图。",
+  "entry": "editor.js",
+  "fileTypes": [".md", ".markdown"],
+  "icon": "icon.svg",
+  "symbol": "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M6 15V9l3 4 3-4v6m5-6v6m-2-2 2 2 2-2",
+  "category": "productivity",
+  "platforms": [
+    "windows",
+    "web"
+  ],
+  "permissions": [
+    "files.read",
+    "files.write",
+    "directory.read",
+    "directory.write",
+    "storage.local",
+    "clipboard.write",
+    "download",
+    "print"
+  ],
+  "contributions": {
+    "navigation": true,
+    "sidebar": true,
+    "layout": "canvas"
+  },
+  "changes": "独立签名安装和升级，支持恢复原有 Markdown 草稿。",
+  "source": "https://github.com/VirtualSelect/Meridian-Plugins/tree/main/markdown-editor",
+  "license": "MIT"
+}

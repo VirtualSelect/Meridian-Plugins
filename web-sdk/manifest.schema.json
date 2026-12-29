@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Meridian Web Plugin v1",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "type",
+    "webApiVersion",
+    "publisher",
+    "description",
+    "category",
+    "entry",
+    "icon",
+    "source",
+    "license",
+    "changes",
+    "minHost",
+    "platforms",
+    "permissions",
+    "contributions"
+  ],
+  "properties": {
+    "id": {
+      "pattern": "^(markdown-editor|web-[a-z][a-z0-9-]{0,43})$",
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    },
+    "minHost": {
+      "$ref": "#/$defs/version"
+    },
+    "maxHost": {
+      "$ref": "#/$defs/version"
+    },
+    "type": {
+      "const": "web"
+    },
+    "webApiVersion": {
+      "const": 1
+    },
+    "publisher": {
+      "const": "Meridian"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "entry": {
+      "type": "string",
+      "pattern": "\\.js$"
+    },
+    "icon": {
+      "const": "icon.svg"
+    },
+    "symbol": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "changes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^https://github\\.com/VirtualSelect/Meridian-Plugins/"
+    },
+    "fileTypes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          ".txt",
+          ".json",
+          ".md",
+          ".markdown"
+        ]
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "windows",
+          "web"
+        ]
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "files.read",
+          "files.write",
+          "directory.read",
+          "directory.write",
+          "storage.local",
+          "clipboard.write",
+          "download",
+          "print"
+        ]
+      }
+    },
+    "contributions": {
+      "type": "object",
+      "required": [
+        "layout",
+        "navigation",
+        "sidebar"
+      ],
+      "properties": {
+        "layout": {
+          "const": "canvas"
+        },
+        "navigation": {
+          "const": true
+        },
+        "sidebar": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d{1,6}\\.\\d{1,6}\\.\\d{1,6}$"
+    }
+  }
+}

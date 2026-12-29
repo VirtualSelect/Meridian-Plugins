@@ -1,0 +1,26 @@
+{
+  "id": "web-greeting",
+  "name": "问候示例",
+  "version": "1.0.0",
+  "type": "web",
+  "webApiVersion": 1,
+  "publisher": "Meridian",
+  "minHost": "1.25.4",
+  "description": "演示隔离运行和主题同步。",
+  "entry": "hello.js",
+  "icon": "icon.svg",
+  "category": "productivity",
+  "platforms": [
+    "windows",
+    "web"
+  ],
+  "permissions": [],
+  "contributions": {
+    "navigation": true,
+    "sidebar": true,
+    "layout": "canvas"
+  },
+  "changes": "首个示例版本。",
+  "source": "https://github.com/VirtualSelect/Meridian-Plugins/tree/main/examples/web-greeting",
+  "license": "MIT"
+}

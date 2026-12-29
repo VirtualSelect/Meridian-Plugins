@@ -35,6 +35,10 @@ Windows x64 工作台使用独立的 MeridianRemote 组件。组件经过独立 
 
 两个示例均要求 Meridian 1.9.0 或更高版本，并需要工作台支持 SDK 1。在线目录的可用性取决于所用客户端和部署配置。手动安装无需开发工具。
 
+## 独立 Web 功能插件
+
+[Markdown 编辑器](markdown-editor/README.md) 支持本机目录、多标签、公式和流程图。Meridian 1.25.4 起可通过 Web API 1 运行独立签名包，开发和打包约定见 [Web SDK](web-sdk/README.md)。Web 功能插件和 SDK 1 数据插件分别签发和验收。
+
 ## 开发第一个插件
 
 使用 Node.js 24，在仓库根目录运行。SDK 1 数据插件工具无需安装依赖。运行完整测试前，请先在仓库根目录执行 `npm ci --ignore-scripts`。
