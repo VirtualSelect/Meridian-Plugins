@@ -1,9 +1,5 @@
 name: Web plugins
 on:
-  push:
-    paths: ['markdown-editor/**', 'web-sdk/**', 'examples/web-greeting/**', 'scripts/*web*.mjs', '.github/workflows/web-plugins.yml']
-  pull_request:
-    paths: ['markdown-editor/**', 'web-sdk/**', 'examples/web-greeting/**', 'scripts/*web*.mjs', '.github/workflows/web-plugins.yml']
   workflow_dispatch:
     inputs:
       version:

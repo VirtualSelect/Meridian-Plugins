@@ -6,10 +6,6 @@ on:
         description: 'Terminal version matching manifest.json'
         type: string
         required: true
-  push:
-    paths: ['terminal/**', '.github/workflows/terminal-windows.yml']
-  pull_request:
-    paths: ['terminal/**', '.github/workflows/terminal-windows.yml']
 
 permissions:
   contents: read

@@ -7,9 +7,6 @@ on:
         description: 远控组件版本
         required: true
         type: string
-  push:
-    tags:
-      - remote-v*.*.*
 
 permissions:
   contents: read
